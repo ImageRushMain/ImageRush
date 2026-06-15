@@ -1,0 +1,54 @@
+# dependencies
+node_modules
+.pnp
+.pnp.js
+.agent/
+
+
+# testing
+coverage
+
+# next.js
+.next/
+out/
+build
+
+# misc
+.DS_Store
+*.pem
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# sensitive
+.env
+.env.local
+.dev.vars
+wrangler.toml
+
+# Turborepo & Build Caches
+.turbo/
+dist/
+
+# Vercel & Cloudflare Deployment Caches
+.vercel/
+.wrangler/
+
+# IDE & Editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Additional Environment variable files
+.env*.local
+.env.development
+.env.test
+.env.production
+
+# Additional
+.agents/
+.gemini/
+GEMINI.md
