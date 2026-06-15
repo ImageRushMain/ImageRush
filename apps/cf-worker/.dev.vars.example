@@ -1,0 +1,15 @@
+# apps/cf-worker/.dev.vars.example
+# Copy to .dev.vars and fill with real values. Local secrets for `wrangler dev`.
+# NEVER commit real secrets. R2 bucket bindings (BUCKET, BACKGROUNDS) come from
+# wrangler.toml — no secret needed for them.
+
+# --- Supabase (service-role key; bypasses RLS — server only) ---
+SUPABASE_URL="https://YOUR-PROJECT-ref.supabase.co"
+SUPABASE_SERVICE_ROLE_KEY="YOUR-SUPABASE-SERVICE-ROLE-KEY"
+
+# --- JWT verification (must match the secret used to sign editor tokens) ---
+JWT_SECRET="dev-jwt-secret-change-me"
+
+# --- Stripe (mock for dev) ---
+STRIPE_SECRET_KEY="sk_test_51234567890abcdefghijklmnopqrstuvwxyz"
+STRIPE_WEBHOOK_SECRET="whsec_51234567890abcdefghijklmnopqrstuvwxyz"
