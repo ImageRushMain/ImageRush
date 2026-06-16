@@ -164,3 +164,52 @@ fontsRouter.post("/upload", jwtVerifyMiddleware, async (c) => {
     return c.json({ success: false, error: "Storage or database sync failed" }, 500);
   }
 });
+
+fontsRouter.delete("/:id", jwtVerifyMiddleware, async (c) => {
+  const id = c.req.param("id");
+  const payload = c.get("jwtPayload");
+  const role = payload?.role || payload?.app_metadata?.role;
+
+  if (role !== "admin" && role !== "super_admin") {
+    return c.json({ success: false, error: "Access denied. Admin role required." }, 403);
+  }
+
+  const tenantId = c.get("tenantId");
+
+  const supabase = createClient(c.env.SUPABASE_URL, c.env.SUPABASE_SERVICE_ROLE_KEY);
+  try {
+    // HIGH-02: Scope fetch to caller's tenant to prevent cross-tenant IDOR deletion
+    const { data: fontData, error: fetchError } = await supabase
+      .from("fonts")
+      .select("url")
+      .eq("id", id)
+      .eq("tenant_id", tenantId)
+      .single();
+      
+    if (fetchError || !fontData) {
+      return c.json({ success: false, error: "Font not found" }, 404);
+    }
+
+    // HIGH-02: Scope delete to caller's tenant
+    const { error } = await supabase
+      .from("fonts")
+      .delete()
+      .eq("id", id)
+      .eq("tenant_id", tenantId);
+
+    if (error) throw error;
+
+    // Remove from storage if it's a valid key pattern
+    if (fontData.url && FONT_KEY_PATTERN.test(fontData.url)) {
+      const { error: removeError } = await supabase.storage.from("fonts").remove([fontData.url]);
+      if (removeError) {
+        console.warn(`[fonts] Storage cleanup failed for key ${fontData.url}: ${removeError.message}`);
+      }
+    }
+
+    return c.json({ success: true, message: "Font removed successfully." });
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : "Failed to delete font record";
+    return c.json({ success: false, error: msg }, 500);
+  }
+});
