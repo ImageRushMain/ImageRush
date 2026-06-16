@@ -92,3 +92,180 @@ billingRouter.post("/mock-pay", jwtVerifyMiddleware, async (c) => {
     }, 500);
   }
 });
+
+billingRouter.post("/webhooks", async (c) => {
+  const signature = c.req.header("stripe-signature");
+  const body = await c.req.text();
+
+  if (!signature) {
+    return c.json({ error: "Missing stripe signature header" }, 400);
+  }
+
+  const supabase = createClient(c.env.SUPABASE_URL, c.env.SUPABASE_SERVICE_ROLE_KEY);
+
+  try {
+    const event = await parseStripeEvent(body, signature, c.env.STRIPE_WEBHOOK_SECRET);
+
+    // 1. Enforce Webhook Idempotency to prevent replay attacks
+    const { error: insertEventError } = await supabase
+      .from("processed_webhook_events")
+      .insert({ id: event.id });
+
+    if (insertEventError) {
+      if (insertEventError.code === "23505") { // Unique violation
+        console.log(`Duplicate Stripe webhook event detected and skipped: ${event.id}`);
+        return c.json({ received: true, note: "Duplicate event" }, 200);
+      }
+      throw insertEventError;
+    }
+
+    // 2. Process subscription creation, updates, or deletions
+    if (event.type === "customer.subscription.updated" || event.type === "customer.subscription.created") {
+      const subscription = event.data.object;
+      const status = subscription.status;
+      const priceId = subscription.items.data[0].price.id;
+      const tenantId = subscription.metadata?.tenant_id;
+      const userId = subscription.metadata?.user_id;
+
+      if (!tenantId || !userId) {
+        throw new Error("Missing tenant_id or user_id in subscription metadata");
+      }
+
+      // Query database to check if period or price/tier changed
+      const { data: existingSub } = await supabase
+        .from("subscriptions")
+        .select("current_period_start, price_id")
+        .eq("stripe_subscription_id", subscription.id)
+        .maybeSingle();
+
+      let shouldUpdateCredits = false;
+      const incomingStart = new Date(subscription.current_period_start * 1000).getTime();
+      const incomingPrice = priceId;
+
+      if (!existingSub) {
+        shouldUpdateCredits = true;
+      } else {
+        const existingStart = new Date(existingSub.current_period_start).getTime();
+        const existingPrice = existingSub.price_id;
+
+        if (incomingStart !== existingStart || incomingPrice !== existingPrice) {
+          shouldUpdateCredits = true;
+        }
+      }
+
+      // Upsert subscription record in Supabase
+      const { error: upsertError } = await supabase
+        .from("subscriptions")
+        .upsert({
+          tenant_id: tenantId,
+          user_id: userId,
+          stripe_subscription_id: subscription.id,
+          status: status,
+          price_id: priceId,
+          quantity: subscription.quantity,
+          cancel_at_period_end: subscription.cancel_at_period_end,
+          current_period_start: new Date(subscription.current_period_start * 1000).toISOString(),
+          current_period_end: new Date(subscription.current_period_end * 1000).toISOString()
+        }, {
+          onConflict: "stripe_subscription_id"
+        });
+
+      if (upsertError) throw upsertError;
+
+      if (shouldUpdateCredits) {
+        // Identify the user's tier based on priceId and status
+        let tier = "free";
+        if (status === "active") {
+          if (priceId.includes("pro")) {
+            tier = "pro";
+          } else if (priceId.includes("ultra")) {
+            tier = "ultra";
+          }
+        }
+
+        // Update role in users_private
+        const now = new Date();
+        const { error: privateUpdateError } = await supabase
+          .from("users_private")
+          .update({
+            role: tier,
+            updated_at: now.toISOString()
+          })
+          .eq("id", userId);
+
+        if (privateUpdateError) throw privateUpdateError;
+
+        let resetAmount = 50;
+        if (tier === "pro") {
+          resetAmount = 125;
+        } else if (tier === "ultra") {
+          resetAmount = 400;
+        }
+
+        const { error: creditUpdateError } = await supabase
+          .rpc("fn_update_credits_allowance", {
+            p_tenant_id: tenantId,
+            p_user_id: userId,
+            p_allowance: resetAmount
+          });
+
+        if (creditUpdateError) throw creditUpdateError;
+      }
+    } else if (event.type === "customer.subscription.deleted") {
+      const subscription = event.data.object;
+      const status = subscription.status;
+      const priceId = subscription.items.data[0].price.id;
+      const tenantId = subscription.metadata?.tenant_id;
+      const userId = subscription.metadata?.user_id;
+
+      if (!tenantId || !userId) {
+        throw new Error("Missing tenant_id or user_id in subscription metadata");
+      }
+
+      // Upsert subscription record in Supabase
+      const { error: upsertError } = await supabase
+        .from("subscriptions")
+        .upsert({
+          tenant_id: tenantId,
+          user_id: userId,
+          stripe_subscription_id: subscription.id,
+          status: status,
+          price_id: priceId,
+          quantity: subscription.quantity,
+          cancel_at_period_end: subscription.cancel_at_period_end,
+          current_period_start: new Date(subscription.current_period_start * 1000).toISOString(),
+          current_period_end: new Date(subscription.current_period_end * 1000).toISOString()
+        }, {
+          onConflict: "stripe_subscription_id"
+        });
+
+      if (upsertError) throw upsertError;
+
+      // Update role to free in users_private
+      const now = new Date();
+      const { error: privateUpdateError } = await supabase
+        .from("users_private")
+        .update({
+          role: "free",
+          updated_at: now.toISOString()
+        })
+        .eq("id", userId);
+
+      if (privateUpdateError) throw privateUpdateError;
+
+      // Call the rpc fn_update_credits_allowance
+      const { error: creditUpdateError } = await supabase
+        .rpc("fn_update_credits_allowance", {
+          p_tenant_id: tenantId,
+          p_user_id: userId,
+          p_allowance: 50
+        });
+
+      if (creditUpdateError) throw creditUpdateError;
+    }
+
+    return c.json({ received: true }, 200);
+  } catch (err: any) {
+    return c.json({ error: `Webhook error: ${err.message}` }, 400);
+  }
+});
