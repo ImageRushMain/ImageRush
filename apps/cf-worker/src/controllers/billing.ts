@@ -269,3 +269,64 @@ billingRouter.post("/webhooks", async (c) => {
     return c.json({ error: `Webhook error: ${err.message}` }, 400);
   }
 });
+
+async function parseStripeEvent(body: string, signature: string, secret: string): Promise<any> {
+  const parsedHeader = signature.split(",").reduce((acc: any, item) => {
+    const [key, val] = item.split("=");
+    if (key && val) {
+      acc[key.trim()] = val.trim();
+    }
+    return acc;
+  }, {});
+
+  const timestamp = parsedHeader["t"];
+  const token = parsedHeader["v1"];
+
+  if (!timestamp || !token) {
+    throw new Error("Invalid Stripe signature format");
+  }
+
+  // Verify timestamp tolerance (5 minutes / 300 seconds)
+  const now = Math.floor(Date.now() / 1000);
+  const diff = Math.abs(now - parseInt(timestamp, 10));
+  if (isNaN(diff) || diff > 300) {
+    throw new Error("Stripe webhook timestamp tolerance exceeded");
+  }
+
+  const encoder = new TextEncoder();
+  const signedPayload = `${timestamp}.${body}`;
+  
+  // Timing-safe constant-time signature verification using Web Crypto API
+  const key = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["verify"]
+  );
+
+  const signatureBytes = hexToBytes(token);
+  const isValid = await crypto.subtle.verify(
+    "HMAC",
+    key,
+    signatureBytes,
+    encoder.encode(signedPayload)
+  );
+
+  if (!isValid) {
+    throw new Error("Stripe webhook verification signature mismatch");
+  }
+
+  return JSON.parse(body);
+}
+
+function hexToBytes(hex: string): Uint8Array {
+  if (hex.length % 2 !== 0) {
+    throw new Error("Invalid hex string length");
+  }
+  const bytes = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < bytes.length; i++) {
+    bytes[i] = parseInt(hex.substring(i * 2, i * 2 + 2), 16);
+  }
+  return bytes;
+}
