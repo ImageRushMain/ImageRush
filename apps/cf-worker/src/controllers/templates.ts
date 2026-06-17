@@ -196,3 +196,169 @@ templatesRouter.get("/:id", jwtVerifyMiddleware, async (c) => {
     return c.json({ success: false, error: "Failed to retrieve template record" }, 500);
   }
 });
+
+templatesRouter.put("/:id", jwtVerifyMiddleware, async (c) => {
+  const id = c.req.param("id");
+  const tenantId = c.get("tenantId");
+  const userId = c.get("userId");
+  const payload = c.get("jwtPayload");
+  const role = payload?.role || payload?.app_metadata?.role;
+
+  const headerTenantId = c.req.header("X-Tenant-ID");
+  if (headerTenantId && headerTenantId !== tenantId) {
+    return c.json({ success: false, error: "Tenant verification failed." }, 403);
+  }
+
+  const body = await c.req.json();
+  const { title, description, width, height, aspect_ratio, canvasJson, isPublic } = body;
+
+  const supabase = createClient(c.env.SUPABASE_URL, c.env.SUPABASE_SERVICE_ROLE_KEY);
+
+  try {
+    const { data: existing, error: findError } = await supabase
+      .from("templates")
+      .select("*")
+      .eq("id", id)
+      .single();
+
+    if (findError || !existing) {
+      return c.json({ success: false, error: "Template not found" }, 404);
+    }
+
+    // Tenant boundary check: non-admins can only write their own tenant's templates
+    if (existing.tenant_id !== tenantId && role !== "admin" && role !== "super_admin") {
+      return c.json({
+        success: false,
+        error: {
+          code: "UPDATE_DENIED",
+          message: "Operation forbidden. Authenticated user lacks writing privileges for this resource."
+        }
+      }, 403);
+    }
+
+    // Enforce resolution limits for standard plan users
+    const isPremium = (role === "admin" || role === "super_admin") || await isPremiumTenant(supabase, tenantId);
+    const resCheck = checkResolutionLimit(width, height, canvasJson, isPremium);
+    if (!resCheck.valid) {
+      return c.json({
+        success: false,
+        error: {
+          code: "RESOLUTION_LIMIT_EXCEEDED",
+          message: resCheck.error || "Template resolution exceeds the permissible limits."
+        }
+      }, 400);
+    }
+
+    const showcaseOnLanding = body.showcaseOnLanding !== undefined ? body.showcaseOnLanding : body.showcase_on_landing;
+
+    const updatePayload: any = {
+      updated_by: userId,
+      updated_at: new Date().toISOString()
+    };
+
+    if (title !== undefined) updatePayload.title = title;
+    if (description !== undefined) updatePayload.description = description;
+    if (width !== undefined) updatePayload.width = width;
+    if (height !== undefined) updatePayload.height = height;
+    if (aspect_ratio !== undefined) updatePayload.aspect_ratio = aspect_ratio;
+    if (canvasJson !== undefined) updatePayload.canvas_json = canvasJson;
+
+    if (isPublic !== undefined) {
+      if (role !== "admin" && role !== "super_admin") {
+        return c.json({ success: false, error: "Access denied. Only admin users can make templates public." }, 403);
+      }
+      updatePayload.is_public = isPublic;
+    }
+
+    if (showcaseOnLanding !== undefined) {
+      if (role !== "admin" && role !== "super_admin") {
+        return c.json({ success: false, error: "Access denied. Only admin users can update showcase_on_landing status." }, 403);
+      }
+      updatePayload.showcase_on_landing = showcaseOnLanding;
+    }
+
+    const { data, error } = await supabase
+      .from("templates")
+      .update(updatePayload)
+      .eq("id", id)
+      .select()
+      .single();
+
+    if (error) throw error;
+
+    return c.json({
+      success: true,
+      data: {
+        id: data.id,
+        tenantId: data.tenant_id,
+        title: data.title,
+        description: data.description,
+        canvasJson: data.canvas_json,
+        width: data.width,
+        height: data.height,
+        aspectRatio: data.aspect_ratio,
+        isPublic: data.is_public,
+        showcaseOnLanding: data.showcase_on_landing,
+        updatedAt: data.updated_at
+      }
+    });
+  } catch (err: any) {
+    return c.json({
+      success: false,
+      error: {
+        code: "UPDATE_FAILED",
+        message: err.message || "Failed to update template record"
+      }
+    }, 500);
+  }
+});
+
+templatesRouter.delete("/:id", jwtVerifyMiddleware, async (c) => {
+  const id = c.req.param("id");
+  const tenantId = c.get("tenantId");
+  const payload = c.get("jwtPayload");
+  const role = payload?.role || payload?.app_metadata?.role;
+
+  const headerTenantId = c.req.header("X-Tenant-ID");
+  if (headerTenantId && headerTenantId !== tenantId) {
+    return c.json({ success: false, error: "Tenant verification failed." }, 403);
+  }
+  const supabase = createClient(c.env.SUPABASE_URL, c.env.SUPABASE_SERVICE_ROLE_KEY);
+
+  try {
+    const { data, error } = await supabase
+      .from("templates")
+      .select("*")
+      .eq("id", id)
+      .single();
+
+    if (error || !data) {
+      return c.json({ success: false, error: "Template not found" }, 404);
+    }
+
+    // Tenant boundary check: non-admins can only delete their own tenant's templates
+    if (data.tenant_id !== tenantId && role !== "admin" && role !== "super_admin") {
+      return c.json({
+        success: false,
+        error: {
+          code: "DELETE_DENIED",
+          message: "Operation forbidden. Authenticated user lacks writing privileges for this resource."
+        }
+      }, 403);
+    }
+
+    const { error: deleteError } = await supabase
+      .from("templates")
+      .delete()
+      .eq("id", id);
+
+    if (deleteError) throw deleteError;
+
+    return c.json({
+      success: true,
+      message: "Template removed successfully."
+    });
+  } catch (err) {
+    return c.json({ success: false, error: "Failed to delete template record" }, 500);
+  }
+});
