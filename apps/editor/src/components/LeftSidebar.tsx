@@ -337,3 +337,165 @@ export function LeftSidebar() {
       }
     }
   };
+
+  const isUserPremiumOrAdmin = isPremiumUser || isAdminUser;
+
+  return (
+    <div className="flex h-full z-20 relative">
+      {/* Icon strip */}
+      <div className="w-[72px] h-full bg-white dark:bg-zinc-900 border-r border-zinc-200 dark:border-zinc-800 flex flex-col items-center py-4 gap-2">
+        {SIDEBAR_ITEMS.map((item) => {
+          const Icon = item.icon;
+          const isActive = activeTool === item.id && panelOpen;
+          return (
+            <button
+              key={item.id}
+              onClick={() => handleToolSelect(item.id)}
+              className={`w-14 h-14 rounded-2xl flex flex-col items-center justify-center gap-1 transition-all ${
+                isActive
+                  ? "bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400"
+                  : "text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100"
+              }`}
+            >
+              <Icon size={22} weight={isActive ? "fill" : "regular"} />
+              <span className="text-[9px] font-medium tracking-tight text-center px-1 leading-tight">{item.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Slide-out Panel */}
+      <AnimatePresence>
+        {panelOpen && activeTool !== "select" && (
+          <motion.div
+            initial={{ opacity: 0, x: -320 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -320 }}
+            transition={{ type: "spring", stiffness: 300, damping: 30 }}
+            className="w-80 h-full bg-white dark:bg-zinc-900 border-r border-zinc-200 dark:border-zinc-800 p-6 flex flex-col gap-6 shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-zinc-100 dark:border-zinc-800 pb-4">
+              <h3 className="text-xs font-semibold uppercase tracking-widest text-zinc-500">
+                {activeTool === "templates" ? "Templates" : activeTool === "assets" ? "Assets" : "Upload"}
+              </h3>
+              <button
+                onClick={() => setPanelOpen(false)}
+                className="text-xs text-zinc-400 hover:text-zinc-600"
+              >
+                Close
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto pr-1">
+              {activeTool === "templates" && (
+                <div className="flex flex-col gap-4">
+                  {loadingTemplates ? (
+                    <span className="text-xs font-mono text-zinc-400 animate-pulse">Loading templates...</span>
+                  ) : templates.length === 0 ? (
+                    <span className="text-xs font-mono text-zinc-400">No templates found.</span>
+                  ) : (
+                    <div className="flex flex-col gap-4">
+                      {templates.map((template) => (
+                        <div key={template.id} className="flex flex-col border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-hidden hover:border-indigo-500 hover:shadow-lg transition-all bg-white dark:bg-zinc-900 cursor-pointer" onClick={() => {
+                          if (template.visibility_tier === "premium" && !isUserPremiumOrAdmin) {
+                            alert("Please upgrade to a PRO or ULTRA plan to use premium templates.");
+                            setShowUpgradeModal(true);
+                            return;
+                          }
+                          if (window.confirm("Warning: Loading this template will overwrite your current canvas. Do you want to proceed?")) {
+                            window.location.href = `?template=${template.id}`;
+                          }
+                        }}>
+                          <div className="aspect-video w-full bg-zinc-100 dark:bg-zinc-800 relative">
+                            <img src={template.url} className="w-full h-full object-cover" />
+                          </div>
+                          <div className="p-4 flex flex-col gap-3">
+                            <div>
+                              <h4 className="text-sm font-bold text-zinc-900 dark:text-white truncate">{template.title}</h4>
+                              <p className="text-[10px] font-semibold text-zinc-500 uppercase tracking-widest mt-1">{template.visibility_tier || "Standard"}</p>
+                            </div>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                window.open(`/?previewTemplate=${template.id}`, '_blank');
+                              }}
+                              className="w-full py-2 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-900 dark:text-white rounded-lg text-xs font-semibold transition-colors"
+                            >
+                              Preview
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {activeTool === "assets" && (
+                <div className="flex flex-col gap-4">
+                  {/* Text Folder */}
+                  <details className="group" open>
+                    <summary className="flex items-center justify-between cursor-pointer list-none py-2 font-semibold text-sm text-zinc-900 dark:text-white uppercase tracking-widest">
+                      <span>Text Presets</span>
+                      <span className="transition group-open:rotate-180">
+                        <svg fill="none" height="24" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" viewBox="0 0 24 24" width="24"><path d="M6 9l6 6 6-6"></path></svg>
+                      </span>
+                    </summary>
+                    <div className="flex flex-col gap-3 mt-3">
+                      {loadingTextPresets ? (
+                        <span className="text-xs font-mono text-zinc-400 animate-pulse">Loading presets...</span>
+                      ) : (
+                        textPresets.map((preset) => {
+                          const isPresetDisabled = false;
+                          return (
+                            <button
+                              key={preset.id}
+                              onClick={() => {
+                                if (isPresetDisabled) {
+                                  setShowUpgradeModal(true);
+                                } else {
+                                  handleAddTextElement(preset.id, preset.label, preset.properties);
+                                }
+                              }}
+                              className={`w-full text-left p-4 rounded-xl border border-zinc-200 dark:border-zinc-800 hover:border-zinc-400 dark:hover:border-zinc-600 transition-all relative ${
+                                isPresetDisabled ? "opacity-50 grayscale bg-zinc-50 dark:bg-zinc-800/40" : ""
+                              }`}
+                            >
+                              <span className="text-sm font-bold block text-zinc-900 dark:text-white">{preset.label}</span>
+                              <span className="text-[10px] text-zinc-400">{preset.description}</span>
+                            </button>
+                          );
+                        })
+                      )}
+                    </div>
+                  </details>
+
+                  {/* Background Folder */}
+                  <details className="group">
+                    <summary className="flex items-center justify-between cursor-pointer list-none py-2 font-semibold text-sm text-zinc-900 dark:text-white uppercase tracking-widest border-t border-zinc-200 dark:border-zinc-800">
+                      <span>Background Elements</span>
+                      <span className="transition group-open:rotate-180">
+                        <svg fill="none" height="24" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" viewBox="0 0 24 24" width="24"><path d="M6 9l6 6 6-6"></path></svg>
+                      </span>
+                    </summary>
+                    <div className="flex flex-col gap-3 mt-3">
+                       <button onClick={() => addElement({
+                         id: crypto.randomUUID(), type: "shape", name: "Solid Background",
+                         x: 0, y: 0, width: 800, height: 800, rotation: 0, opacity: 1, locked: false, visible: true,
+                         properties: { shape: "rectangle", fill: "#333333" }
+                       })} className="w-full text-left p-4 rounded-xl border border-zinc-200 dark:border-zinc-800 hover:border-zinc-400 dark:hover:border-zinc-600 transition-all">
+                          <span className="text-sm font-bold block text-zinc-900 dark:text-white">Standard Background</span>
+                          <span className="text-[10px] text-zinc-400">Solid color shape</span>
+                       </button>
+                       <button onClick={() => addElement({
+                         id: crypto.randomUUID(), type: "image", name: "Image Background",
+                         x: 0, y: 0, width: 800, height: 800, rotation: 0, opacity: 1, locked: false, visible: true,
+                         properties: { url: "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800" }
+                       })} className="w-full text-left p-4 rounded-xl border border-zinc-200 dark:border-zinc-800 hover:border-zinc-400 dark:hover:border-zinc-600 transition-all">
+                          <span className="text-sm font-bold block text-zinc-900 dark:text-white">Blank Image Background</span>
+                          <span className="text-[10px] text-zinc-400">Image layer</span>
+                       </button>
+                    </div>
+                  </details>
+                </div>
+              )}
