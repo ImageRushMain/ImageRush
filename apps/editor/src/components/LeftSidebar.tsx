@@ -228,3 +228,112 @@ export function LeftSidebar() {
       setPanelOpen(true);
     }
   };
+
+  const handleAddTextElement = (presetId: string, label: string, initialProps: Record<string, any>) => {
+    addElement({
+      id: crypto.randomUUID(),
+      type: "text",
+      name: label,
+      x: 100,
+      y: 100,
+      width: presetId === "heading" ? 600 : 400,
+      height: presetId === "heading" ? 100 : 50,
+      rotation: 0,
+      opacity: 1.0,
+      locked: false,
+      visible: true,
+      properties: {
+        textContent: initialProps.textContent || "Text Here",
+        textFont: initialProps.textFont || "Outfit",
+        fontSize: initialProps.fontSize || 24,
+        fontColor: initialProps.fontColor || "#ffffff",
+        letterSpacing: initialProps.letterSpacing || 0,
+        textEffect: initialProps.textEffect || "none",
+        effectColor: initialProps.effectColor || "#4f46e5",
+        textAnimation: initialProps.textAnimation || "none",
+        animationConfig: initialProps.animationConfig || { speed: 1.0 },
+        appliedPresetId: presetId,
+        fontWeight: initialProps.fontWeight || "normal",
+        align: "left",
+        ...initialProps
+      },
+    });
+  };
+
+  const handleUploadClick = () => {
+    if (isAdminUser) {
+      fileInputRef.current?.click();
+    } else {
+      const proceed = window.confirm("Warning: Uploading a custom background costs 10 credits. Do you want to proceed?");
+      if (proceed) {
+        fileInputRef.current?.click();
+      }
+    }
+  };
+
+  const handleBackgroundUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      // Non-admin users are charged 10 credits per upload (admins upload free).
+      // NOTE: this does NOT upload to any server. The file is converted to a
+      // session-only blob: URL (URL.createObjectURL) per PRD §5 "Zero Server
+      // Storage Policy" — it exists only in this tab's memory and disappears on
+      // reload, exactly as the on-screen caution tag claims. Permanent template
+      // backgrounds are written into canvas_json by the Publish flow, not here.
+      if (!isAdminUser) {
+        try {
+          const res = await deductCredits(10.0, "Custom background upload");
+          if (!res.success) {
+            alert("Failed to deduct credits: " + (res.error?.message || "Insufficient balance"));
+            e.target.value = "";
+            return;
+          }
+          if (res.remainingBalance !== undefined) {
+            useEditorStore.getState().setCredits(res.remainingBalance);
+          }
+        } catch (err) {
+          console.error("Deduction error:", err);
+          alert("Deduction failed, upload aborted.");
+          e.target.value = "";
+          return;
+        }
+      }
+
+      setIsUploadingBackground(true);
+      try {
+        // Create a session-only object URL. This is never sent to the cloud,
+        // so it satisfies the zero-server-storage requirement and auto-revokes
+        // when the tab unloads. We keep it alive for the session via the store.
+        const objectUrl = URL.createObjectURL(file);
+        addUploadedBackground(objectUrl);
+        
+        const state = useEditorStore.getState();
+        const existingBg = state.elements.find(el => el.type.startsWith("background_"));
+        if (existingBg) {
+          updateElement(existingBg.id, { type: "background_image", properties: { ...existingBg.properties, type: "image", url: objectUrl } });
+        } else {
+          addElement({
+            id: crypto.randomUUID(),
+            type: "background_image",
+            name: "Background",
+            x: 0,
+            y: 0,
+            width: state.canvasWidth,
+            height: state.canvasHeight,
+            rotation: 0,
+            opacity: 1.0,
+            zIndex: -999999,
+            locked: true,
+            visible: true,
+            properties: { type: "image", url: objectUrl }
+          });
+        }
+      } catch (error) {
+        console.error("Error creating session background URL:", error);
+        alert("Failed to load the background image.");
+      } finally {
+        setIsUploadingBackground(false);
+        e.target.value = "";
+      }
+    }
+  };
