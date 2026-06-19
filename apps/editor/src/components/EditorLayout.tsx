@@ -138,3 +138,184 @@ export function EditorLayout() {
             setTemplateDetails({
               id: templateId,
               title: "Custom Design",
+              category: "display",
+              isAdmin: isAdminUser
+            });
+            setElements([
+              {
+                id: crypto.randomUUID(),
+                type: "background_solid",
+                name: "Background",
+                x: 0,
+                y: 0,
+                width: w,
+                height: h,
+                rotation: 0,
+                opacity: 1.0,
+                zIndex: -999999,
+                locked: true,
+                visible: true,
+                properties: { type: "solid", color: "#18181b" }
+              },
+              {
+                id: crypto.randomUUID(),
+                type: "text",
+                name: "Heading",
+                x: Math.round((w - Math.min(w * 0.8, 600)) / 2),
+                y: Math.round((h - 100) / 2),
+                width: Math.round(Math.min(w * 0.8, 600)),
+                height: 100,
+                rotation: 0,
+                opacity: 1.0,
+                zIndex: 0,
+                locked: false,
+                visible: true,
+                properties: {
+                  textContent: "Custom Design",
+                  textFont: "Outfit",
+                  fontSize: 64,
+                  fontColor: "#ffffff",
+                  fontWeight: "bold",
+                  align: "center",
+                  textEffect: "none",
+                  textAnimation: "none"
+                }
+              }
+            ]);
+          }
+        } else {
+          // Fetch UUID template from Supabase
+          try {
+            const { data: template, error } = await supabase
+              .from("templates")
+              .select("*")
+              .eq("id", templateId)
+              .single();
+
+            if (error) throw error;
+            if (template) {
+              setTemplateDetails({
+                id: template.id,
+                title: template.title,
+                category: template.category || "display",
+                isAdmin: isAdminUser
+              });
+
+              const canvas = template.canvas_json;
+              if (canvas) {
+                let layers = canvas.layers ? [...canvas.layers] : [];
+                if (canvas.background) {
+                  // Legacy migration
+                  layers.unshift({
+                    id: crypto.randomUUID(),
+                    type: canvas.background.type === "shader" ? "background_shader" : 
+                          canvas.background.type === "image" ? "background_image" :
+                          canvas.background.type === "pattern" ? "background_pattern" : "background_solid",
+                    name: "Background",
+                    x: 0,
+                    y: 0,
+                    width: template.width,
+                    height: template.height,
+                    rotation: 0,
+                    opacity: canvas.background.opacity ?? 1.0,
+                    zIndex: -999999,
+                    locked: true,
+                    visible: true,
+                    properties: { ...canvas.background }
+                  });
+                }
+                setElements(layers);
+              }
+              setCanvasSize(template.width, template.height);
+            }
+          } catch (err) {
+            console.error("Failed to load template from database:", err);
+            if (templateId === "8c9c0c1b-f728-4ad0-bb2e-744043b44b82") {
+              const w = 1024;
+              const h = 1024;
+              setCanvasSize(w, h);
+              setTemplateDetails({
+                id: templateId,
+                title: "Plasma Vortex Charge",
+                category: "Discord PFP",
+                isAdmin: isAdminUser
+              });
+              setElements([
+                {
+                  id: "bg-0",
+                  type: "background_solid",
+                  name: "Background",
+                  x: 0,
+                  y: 0,
+                  width: w,
+                  height: h,
+                  rotation: 0,
+                  opacity: 1.0,
+                  zIndex: -999999,
+                  locked: true,
+                  visible: true,
+                  properties: { type: "solid", color: "#18181b" }
+                },
+                {
+                  id: "bg-1",
+                  type: "image",
+                  name: "Vortex Backdrop",
+                  x: 0,
+                  y: 0,
+                  width: 1024,
+                  height: 1024,
+                  rotation: 0,
+                  opacity: 1.0,
+                  zIndex: 0,
+                  locked: false,
+                  visible: true,
+                  properties: { url: "/assets/dark_sky_background.png" }
+                },
+                {
+                  id: "text-1",
+                  type: "text",
+                  name: "Plasma Vortex",
+                  x: 112,
+                  y: 462,
+                  width: 800,
+                  height: 100,
+                  rotation: 0,
+                  opacity: 1.0,
+                  zIndex: 1,
+                  locked: false,
+                  visible: true,
+                  properties: {
+                    textContent: "PLASMA VORTEX",
+                    textFont: "Outfit",
+                    fontSize: 100,
+                    fontColor: "#ffffff",
+                    fontWeight: "bold",
+                    letterSpacing: 2,
+                    align: "center",
+                    textEffect: "cinematic_glow",
+                    effectColor: "#ff0000",
+                    effectConfig: { glowIntensity: 1.5, edgeFringing: 0.2 },
+                    textAnimation: "vortex_cinematic_sequence",
+                    animationConfig: {
+                      speed: 1.0,
+                      loop: true,
+                      scenes: {
+                        trails: { enabled: true, duration: 1.0, color: "#ff0000" },
+                        shatter: { enabled: true, duration: 1.0, color: "#ff3333" },
+                        vortex: { enabled: true, duration: 0.5, color: "#ff0000" },
+                        reveal: { enabled: true, duration: 0.5, color: "#ff0000" }
+                      }
+                    }
+                  }
+                }
+              ]);
+            } else {
+              setTemplateDetails({
+                id: templateId,
+                title: "Template Load Failed",
+                category: "display",
+                isAdmin: isAdminUser
+              });
+            }
+          }
+        }
