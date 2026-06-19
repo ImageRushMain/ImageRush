@@ -157,3 +157,74 @@ export function LeftSidebar() {
     }
     loadTextPresets();
   }, [activeTool]);
+
+  const [templates, setTemplates] = useState<any[]>([]);
+  const [loadingTemplates, setLoadingTemplates] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    async function loadTemplates() {
+      if (activeTool === "templates") {
+        setLoadingTemplates(true);
+        try {
+          const { data, error } = await supabase
+            .from("templates")
+            .select("id, title, canvas_json, visibility_tier")
+            .eq("is_public", true);
+
+          if (error) throw error;
+          if (data) {
+            setTemplates(
+              data.map((t: any) => ({
+                id: t.id,
+                title: t.title,
+                visibility_tier: t.visibility_tier || "all",
+                url: t.canvas_json?.background?.url || "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=150"
+              }))
+            );
+          }
+        } catch (err: any) {
+          console.error("Failed to load templates:", err);
+          setTemplates([
+            {
+              id: "8c9c0c1b-f728-4ad0-bb2e-744043b44b82",
+              title: "Plasma Vortex Charge",
+              visibility_tier: "all",
+              url: "/assets/dark_sky_background.png"
+            },
+            {
+              id: "blank-yt-thumbnail",
+              title: "Blank YouTube Thumbnail",
+              visibility_tier: "all",
+              url: "https://images.unsplash.com/photo-1618005198143-e528346d9a59?w=150"
+            },
+            {
+              id: "blank-insta-post",
+              title: "Blank Instagram Post",
+              visibility_tier: "all",
+              url: "https://images.unsplash.com/photo-1579783902614-a3fb3927b6a5?w=150"
+            },
+            {
+              id: "blank-tiktok-bg",
+              title: "Blank TikTok Background",
+              visibility_tier: "all",
+              url: "https://images.unsplash.com/photo-1618005198143-e528346d9a59?w=150"
+            }
+          ]);
+        } finally {
+          setLoadingTemplates(false);
+        }
+      }
+    }
+    loadTemplates();
+  }, [activeTool]);
+
+  const handleToolSelect = (toolId: string) => {
+    if (activeTool === toolId && panelOpen) {
+      setPanelOpen(false);
+      setActiveTool("select");
+    } else {
+      setActiveTool(toolId);
+      setPanelOpen(true);
+    }
+  };
