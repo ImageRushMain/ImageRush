@@ -319,3 +319,98 @@ export function EditorLayout() {
             }
           }
         }
+      } else if (params.get("width") && params.get("height")) {
+        const w = parseInt(params.get("width") || "", 10);
+        const h = parseInt(params.get("height") || "", 10);
+        const cat = params.get("category") || "display";
+        const t = params.get("title") || `Blank ${cat}`;
+        
+        if (!isNaN(w) && !isNaN(h)) {
+          setCanvasSize(w, h);
+          setTemplateDetails({
+            id: null,
+            title: t,
+            category: cat,
+            isAdmin: isAdminUser
+          });
+          
+          setElements([
+            {
+              id: crypto.randomUUID(),
+              type: "background_solid",
+              name: "Background",
+              x: 0,
+              y: 0,
+              width: w,
+              height: h,
+              rotation: 0,
+              opacity: 1.0,
+              zIndex: -999999,
+              locked: true,
+              visible: true,
+              properties: { type: "solid", color: "#18181b" }
+            },
+            {
+              id: crypto.randomUUID(),
+              type: "text",
+              name: "Heading",
+              x: Math.round((w - Math.min(w * 0.8, 600)) / 2),
+              y: Math.round((h - 100) / 2),
+              width: Math.round(Math.min(w * 0.8, 600)),
+              height: 100,
+              rotation: 0,
+              opacity: 1.0,
+              zIndex: 0,
+              locked: false,
+              visible: true,
+              properties: {
+                textContent: t,
+                textFont: "Outfit",
+                fontSize: 64,
+                fontColor: "#ffffff",
+                fontWeight: "bold",
+                align: "center",
+                textEffect: "none",
+                textAnimation: "none"
+              }
+            }
+          ]);
+        } else {
+          setTemplateDetails({
+            id: null,
+            title: "New Design",
+            category: "display",
+            isAdmin: isAdminUser
+          });
+        }
+      } else {
+        setTemplateDetails({
+          id: null,
+          title: "New Design",
+          category: "display",
+          isAdmin: isAdminUser
+        });
+      }
+    }
+
+    initEditor();
+  }, [setTemplateDetails, setElements, setCanvasSize]);
+
+  useEffect(() => {
+    const handleGlobalKeyDown = (e: KeyboardEvent) => {
+      // Cmd+Z / Ctrl+Z
+      if ((e.metaKey || e.ctrlKey) && e.key === "z") {
+        e.preventDefault();
+        if (e.shiftKey) {
+          redo();
+        } else {
+          undo();
+        }
+      }
+    };
+
+    window.addEventListener("keydown", handleGlobalKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleGlobalKeyDown);
+    };
+  }, [undo, redo]);
