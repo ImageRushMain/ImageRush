@@ -414,3 +414,66 @@ export function EditorLayout() {
       window.removeEventListener("keydown", handleGlobalKeyDown);
     };
   }, [undo, redo]);
+
+  const params = new URLSearchParams(window.location.search);
+  const isPreview = !!params.get("previewTemplate");
+
+  if (isPreview) {
+    return (
+      <div className="w-screen h-screen absolute inset-0 bg-black overflow-hidden z-[9999]">
+        <CanvasErrorBoundary>
+          <CanvasViewport />
+        </CanvasErrorBoundary>
+        {isPreloading && (
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50">
+            <div className="flex flex-col items-center gap-4">
+              <div className="w-12 h-12 border-4 border-t-white border-zinc-700 rounded-full animate-spin" />
+              <span className="text-white text-xs font-mono tracking-widest uppercase">
+                Loading Preview...
+              </span>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      ref={containerRef}
+      className="flex flex-col w-screen h-screen overflow-hidden bg-neutral-50 dark:bg-zinc-950 text-neutral-900 dark:text-zinc-100"
+    >
+      {/* Top Navigation Control bar */}
+      <TopActionBar />
+
+      {/* Main workspace splits */}
+      <div className="flex flex-1 w-full overflow-hidden relative">
+        <LeftSidebar />
+
+        <div className="flex-1 flex flex-col relative h-full bg-zinc-100 dark:bg-zinc-900 overflow-hidden">
+          {/* Main PixiJS rendering context container */}
+          <CanvasErrorBoundary>
+            <CanvasViewport />
+          </CanvasErrorBoundary>
+
+          {/* Lower dock housing Layer items lists */}
+          <LayersPanel />
+        </div>
+
+        <RightPropertiesPanel />
+      </div>
+
+      {/* Loading Overlay */}
+      {isPreloading && (
+        <div className="absolute inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50">
+          <div className="flex flex-col items-center gap-4">
+            <div className="w-12 h-12 border-4 border-t-white border-zinc-700 rounded-full animate-spin" />
+            <span className="text-white text-xs font-mono tracking-widest uppercase">
+              Caching Graphics Engine Assets...
+            </span>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
