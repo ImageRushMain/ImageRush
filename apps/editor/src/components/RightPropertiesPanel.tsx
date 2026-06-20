@@ -627,3 +627,158 @@ export function RightPropertiesPanel() {
                 </div>
               )}
             </div>
+
+            {/* 10 Color Matrix & Opacity Properties */}
+            <div className="border-t border-zinc-100 dark:border-zinc-800 pt-4 mt-2 flex flex-col gap-4">
+              <h4 className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">Filters</h4>
+
+              {/* Opacity */}
+              <div>
+                <label className="text-[10px] text-zinc-400 font-mono">
+                  Opacity: {Math.round((selectedElement.properties.opacity ?? 1.0) * 100)}%
+                </label>
+                <input
+                  type="range"
+                  min="0.0"
+                  max="1.0"
+                  step="0.05"
+                  value={selectedElement.properties.opacity ?? 1.0}
+                  onChange={(e) => handlePropertyChange("opacity", Number(e.target.value))}
+                  className="w-full cursor-pointer accent-indigo-600 mt-1"
+                />
+              </div>
+
+              {/* Brightness */}
+              <div>
+                <label className="text-[10px] text-zinc-400 font-mono">
+                  Brightness: {Math.round((selectedElement.properties.brightness ?? 1.0) * 100)}%
+                </label>
+                <input
+                  type="range"
+                  min="0.0"
+                  max="2.0"
+                  step="0.05"
+                  value={selectedElement.properties.brightness ?? 1.0}
+                  onChange={(e) => handlePropertyChange("brightness", Number(e.target.value))}
+                  className="w-full cursor-pointer accent-indigo-600 mt-1"
+                />
+              </div>
+
+              {/* Contrast */}
+              <div>
+                <label className="text-[10px] text-zinc-400 font-mono">
+                  Contrast: {Math.round((selectedElement.properties.contrast ?? 1.0) * 100)}%
+                </label>
+                <input
+                  type="range"
+                  min="0.0"
+                  max="2.0"
+                  step="0.05"
+                  value={selectedElement.properties.contrast ?? 1.0}
+                  onChange={(e) => handlePropertyChange("contrast", Number(e.target.value))}
+                  className="w-full cursor-pointer accent-indigo-600 mt-1"
+                />
+              </div>
+
+              {/* Saturation */}
+              <div>
+                <label className="text-[10px] text-zinc-400 font-mono">
+                  Saturation: {Math.round((selectedElement.properties.saturation ?? 1.0) * 100)}%
+                </label>
+                <input
+                  type="range"
+                  min="0.0"
+                  max="2.0"
+                  step="0.05"
+                  value={selectedElement.properties.saturation ?? 1.0}
+                  onChange={(e) => handlePropertyChange("saturation", Number(e.target.value))}
+                  className="w-full cursor-pointer accent-indigo-600 mt-1"
+                />
+              </div>
+
+              {/* Hue */}
+              <div>
+                <label className="text-[10px] text-zinc-400 font-mono">
+                  Hue Rotation: {selectedElement.properties.hue ?? 0}°
+                </label>
+                <input
+                  type="range"
+                  min="0"
+                  max="360"
+                  step="5"
+                  value={selectedElement.properties.hue ?? 0}
+                  onChange={(e) => handlePropertyChange("hue", Number(e.target.value))}
+                  className="w-full cursor-pointer accent-indigo-600 mt-1"
+                />
+              </div>
+
+              {/* Blur */}
+              <div>
+                <label className="text-[10px] text-zinc-400 font-mono">
+                  Blur: {selectedElement.properties.blur ?? 0}px
+                </label>
+                <input
+                  type="range"
+                  min="0"
+                  max="20"
+                  step="1"
+                  value={selectedElement.properties.blur ?? 0}
+                  onChange={(e) => handlePropertyChange("blur", Number(e.target.value))}
+                  className="w-full cursor-pointer accent-indigo-600 mt-1"
+                />
+              </div>
+
+              {/* Grayscale */}
+              <div>
+                <label className="text-[10px] text-zinc-400 font-mono">
+                  Grayscale: {Math.round((selectedElement.properties.grayscale ?? 0) * 100)}%
+                </label>
+                <input
+                  type="range"
+                  min="0.0"
+                  max="1.0"
+                  step="0.05"
+                  value={selectedElement.properties.grayscale ?? 0}
+                  onChange={(e) => handlePropertyChange("grayscale", Number(e.target.value))}
+                  className="w-full cursor-pointer accent-indigo-600 mt-1"
+                />
+              </div>
+
+              {/* Sepia */}
+              <div>
+                <label className="text-[10px] text-zinc-400 font-mono">
+                  Sepia: {Math.round((selectedElement.properties.sepia ?? 0) * 100)}%
+                </label>
+                <input
+                  type="range"
+                  min="0.0"
+                  max="1.0"
+                  step="0.05"
+                  value={selectedElement.properties.sepia ?? 0}
+                  onChange={(e) => handlePropertyChange("sepia", Number(e.target.value))}
+                  className="w-full cursor-pointer accent-indigo-600 mt-1"
+                />
+              </div>
+
+              {/* Invert */}
+              <div>
+                <label className="text-[10px] text-zinc-400 font-mono">
+                  Invert Colors: {Math.round((selectedElement.properties.invert ?? 0) * 100)}%
+                </label>
+                <input
+                  type="range"
+                  min="0.0"
+                  max="1.0"
+                  step="0.05"
+                  value={selectedElement.properties.invert ?? 0}
+                  onChange={(e) => handlePropertyChange("invert", Number(e.target.value))}
+                  className="w-full cursor-pointer accent-indigo-600 mt-1"
+                />
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
