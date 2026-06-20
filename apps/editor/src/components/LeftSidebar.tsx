@@ -499,3 +499,137 @@ export function LeftSidebar() {
                   </details>
                 </div>
               )}
+
+              {activeTool === "upload" && (
+                <div className="flex flex-col gap-4">
+                  {/* Yellow Caution Tag */}
+                  <div className="bg-amber-500/10 border border-amber-500/20 rounded-xl p-3 flex flex-col gap-1">
+                    <span className="text-xs font-bold text-amber-500 font-mono uppercase tracking-wider">Caution Tag</span>
+                    <span className="text-[10.5px] text-amber-600 dark:text-amber-400 leading-normal">
+                      {isAdminUser
+                        ? "Admin upload is free. Backgrounds are session-only object URLs (not stored on a server) and disappear on reload."
+                        : "Caution: Uploading a background costs 10 credits. Backgrounds are session-only object URLs (not stored on a server) and disappear on reload."}
+                    </span>
+                  </div>
+
+                  <div
+                    onClick={isUploadingBackground ? undefined : handleUploadClick}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        if (!isUploadingBackground) handleUploadClick();
+                      }
+                    }}
+                    className={`flex flex-col items-center justify-center border-2 border-dashed border-zinc-200 dark:border-zinc-800 rounded-xl p-6 transition-all ${
+                      isUploadingBackground ? "opacity-50 cursor-not-allowed" : "hover:border-indigo-500 cursor-pointer"
+                    }`}
+                  >
+                    {isUploadingBackground ? (
+                      <div className="w-8 h-8 rounded-full border-2 border-indigo-500/20 border-t-indigo-500 animate-spin"></div>
+                    ) : (
+                      <>
+                        <CloudArrowUp size={32} className="text-zinc-400 hover:text-indigo-500" />
+                        <span className="text-xs font-semibold mt-2 text-zinc-500">Upload Background Image</span>
+                        <span className="text-[9px] text-zinc-400 mt-1 font-mono">PNG, JPG, WebP</span>
+                      </>
+                    )}
+                    <input
+                      type="file"
+                      ref={fileInputRef}
+                      accept="image/*"
+                      className="hidden"
+                      onChange={handleBackgroundUpload}
+                    />
+                  </div>
+
+                  {/* In-Memory Uploaded Backgrounds Grid */}
+                  {uploadedBackgrounds.length > 0 && (
+                    <div className="flex flex-col gap-2 mt-2">
+                      <span className="text-[10px] text-zinc-400 font-mono uppercase tracking-wider">Session Uploads</span>
+                      <div className="grid grid-cols-3 gap-2">
+                        {uploadedBackgrounds.map((url, i) => (
+                          <button
+                            key={i}
+                            onClick={() => {
+                              const state = useEditorStore.getState();
+                              const existingBg = state.elements.find(el => el.type.startsWith("background_"));
+                              if (existingBg) {
+                                updateElement(existingBg.id, { type: "background_image", properties: { ...existingBg.properties, type: "image", url } });
+                              } else {
+                                addElement({
+                                  id: crypto.randomUUID(),
+                                  type: "background_image",
+                                  name: "Background",
+                                  x: 0,
+                                  y: 0,
+                                  width: state.canvasWidth,
+                                  height: state.canvasHeight,
+                                  rotation: 0,
+                                  opacity: 1.0,
+                                  zIndex: -999999,
+                                  locked: true,
+                                  visible: true,
+                                  properties: { type: "image", url }
+                                });
+                              }
+                            }}
+                            className="aspect-square border border-zinc-200 dark:border-zinc-800 rounded-lg overflow-hidden hover:border-indigo-500 transition-all relative group"
+                          >
+                            <img src={url} className="w-full h-full object-cover" />
+                            <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-all text-white text-[9px] font-mono">
+                              Apply
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Premium Template Billing Upgrade Modal */}
+      {showUpgradeModal && (
+        <div className="fixed inset-0 bg-black/75 backdrop-blur-md flex items-center justify-center z-[9999]">
+          <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-6 max-w-sm w-full mx-4 shadow-2xl flex flex-col items-center gap-4 text-center">
+            <div className="w-12 h-12 rounded-full bg-indigo-950/40 border border-indigo-500/20 flex items-center justify-center text-indigo-400">
+              <FolderSimple size={24} />
+            </div>
+            <div className="flex flex-col gap-1">
+              <h3 className="text-sm font-semibold tracking-tight text-white uppercase font-mono">
+                Premium Template Design
+              </h3>
+              <p className="text-xs text-zinc-400 leading-relaxed">
+                Upgrade to a PRO or ULTRA plan to unlock all premium template designs!
+              </p>
+            </div>
+            <div className="flex w-full gap-3 mt-2">
+              <button
+                onClick={() => setShowUpgradeModal(false)}
+                className="flex-1 py-2 rounded-xl border border-zinc-800 hover:border-zinc-600 text-zinc-400 hover:text-white transition-all text-xs font-semibold"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => {
+                  setShowUpgradeModal(false);
+                  const isLocal = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
+                  const marketingUrl = isLocal ? `http://${window.location.hostname}:3000` : window.location.origin;
+                  window.location.href = `${marketingUrl}/#pricing`;
+                }}
+                className="flex-1 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white transition-all text-xs font-semibold shadow-md shadow-indigo-500/20"
+              >
+                Upgrade Plan
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
