@@ -415,3 +415,215 @@ export function RightPropertiesPanel() {
                 </div>
               </div>
             )}
+
+            {/* Vortex Cinematic Sequence Config */}
+            {selectedElement.properties.textAnimation === "vortex_cinematic_sequence" && (
+              <div className="flex flex-col gap-4 border-t border-zinc-100 dark:border-zinc-800 pt-4 mt-2">
+                <h4 className="text-[10px] font-semibold uppercase tracking-wider text-indigo-500 font-mono">Vortex Sequence Config</h4>
+                
+                {(["trails", "shatter", "vortex", "reveal"] as const).map((sceneKey) => {
+                  const scenes = selectedElement.properties.animationConfig?.scenes || {};
+                  const scene = scenes[sceneKey] || {};
+                  const isEnabled = scene.enabled ?? true;
+                  const duration = scene.duration ?? (sceneKey === "trails" || sceneKey === "shatter" ? 1.0 : 0.5);
+                  const defaultColor = sceneKey === "shatter" ? "#ff3333" : "#ff0000";
+                  const color = scene.color || defaultColor;
+
+                  const updateScene = (updates: Partial<typeof scene>) => {
+                    const currentConf = selectedElement.properties.animationConfig || {};
+                    const currentScenes = currentConf.scenes || {};
+                    handlePropertyChange("animationConfig", {
+                      ...currentConf,
+                      scenes: {
+                        ...currentScenes,
+                        [sceneKey]: {
+                          ...scene,
+                          ...updates,
+                        },
+                      },
+                    });
+                  };
+
+                  return (
+                    <div key={sceneKey} className="bg-zinc-50 dark:bg-zinc-800/40 p-3 rounded-lg border border-zinc-200 dark:border-zinc-800 flex flex-col gap-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] font-semibold capitalize font-mono text-zinc-600 dark:text-zinc-300">{sceneKey} Phase</span>
+                        <input
+                          type="checkbox"
+                          checked={isEnabled}
+                          onChange={(e) => updateScene({ enabled: e.target.checked })}
+                          onBlur={() => saveHistory()}
+                          className="w-3.5 h-3.5 cursor-pointer accent-indigo-600"
+                        />
+                      </div>
+                      
+                      {isEnabled && (
+                        <div className="flex flex-col gap-2 mt-1">
+                          <div>
+                            <div className="flex justify-between text-[9px] text-zinc-400 font-mono">
+                              <span>Duration</span>
+                              <span>{duration.toFixed(1)}s</span>
+                            </div>
+                            <input
+                              type="range"
+                              min="0.1"
+                              max="3.0"
+                              step="0.1"
+                              value={duration}
+                              onChange={(e) => updateScene({ duration: Number(e.target.value) })}
+                              onBlur={() => saveHistory()}
+                              className="w-full h-1 cursor-pointer accent-indigo-600"
+                            />
+                          </div>
+                          <div className="flex items-center justify-between">
+                            <span className="text-[9px] text-zinc-400 font-mono">Phase Color</span>
+                            <input
+                              type="color"
+                              value={color}
+                              onChange={(e) => updateScene({ color: e.target.value })}
+                              onBlur={() => saveHistory()}
+                              className="w-7 h-5 rounded cursor-pointer bg-transparent border-0"
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Animation Config Panel (Speed) */}
+            {((selectedElement.properties.textEffect !== "none" && selectedElement.properties.textEffect !== undefined) || (selectedElement.properties.textAnimation !== "none" && selectedElement.properties.textAnimation !== undefined)) && (
+              <div className="flex flex-col gap-4 border-t border-zinc-100 dark:border-zinc-800 pt-4 mt-2">
+                <h4 className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400 font-mono">Global Speed settings</h4>
+                
+                {/* Speed */}
+                <div>
+                  <label className="text-[10px] text-zinc-400 font-mono">
+                    Speed: {((selectedElement.properties.animationConfig?.speed ?? selectedElement.properties.speed) || 1.0).toFixed(1)}x
+                  </label>
+                  <input
+                    type="range"
+                    min="0.1"
+                    max="5.0"
+                    step="0.1"
+                    value={(selectedElement.properties.animationConfig?.speed ?? selectedElement.properties.speed) || 1.0}
+                    onChange={(e) => {
+                      const currentConf = selectedElement.properties.animationConfig || {};
+                      handlePropertyChange("animationConfig", { ...currentConf, speed: Number(e.target.value) });
+                    }}
+                    onBlur={() => saveHistory()}
+                    className="w-full cursor-pointer accent-indigo-600 mt-1"
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {selectedElement.type === "shape" && (
+          <div className="flex flex-col gap-4 mt-3">
+            <div>
+              <label className="text-[10px] text-zinc-400 font-mono">Shape Fill</label>
+              <input
+                type="color"
+                value={selectedElement.properties.fill}
+                onChange={(e) => handlePropertyChange("fill", e.target.value)}
+                onBlur={() => saveHistory()}
+                className="w-full h-8 rounded-lg cursor-pointer bg-transparent"
+              />
+            </div>
+
+            <div>
+              <label className="text-[10px] text-zinc-400 font-mono">Border Radius</label>
+              <input
+                type="range"
+                min="0"
+                max="100"
+                value={selectedElement.properties.borderRadius}
+                onChange={(e) => handlePropertyChange("borderRadius", Number(e.target.value))}
+                onBlur={() => saveHistory()}
+                className="w-full cursor-pointer accent-indigo-600"
+              />
+            </div>
+          </div>
+        )}
+
+        {selectedElement.type.startsWith("background_") && (
+          <div className="flex flex-col gap-4 mt-3">
+            {selectedElement.type === "background_solid" && (
+              <>
+                <div>
+                  <label className="text-[10px] text-zinc-400 font-mono">Solid Color Fill</label>
+                  <input
+                    type="color"
+                    value={selectedElement.properties.fill || "#18181b"}
+                    onChange={(e) => handlePropertyChange("fill", e.target.value)}
+                    className="w-full h-8 rounded-lg cursor-pointer bg-transparent mt-1"
+                  />
+                </div>
+                <div className="mt-1">
+                  <label className="text-[10px] text-zinc-400 font-mono">Shader Effect</label>
+                  <select
+                    value={selectedElement.properties.shaderEffect || "none"}
+                    onChange={(e) => handlePropertyChange("shaderEffect", e.target.value)}
+                    className="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-lg p-2 text-xs font-semibold mt-1"
+                  >
+                    {SHADER_OPTIONS.map(opt => (
+                      <option key={opt.id} value={opt.id}>{opt.label}</option>
+                    ))}
+                  </select>
+                </div>
+              </>
+            )}
+
+            {selectedElement.type === "background_image" && (
+              <div>
+                <button
+                  onClick={handleUploadImage}
+                  className="w-full bg-zinc-800 border border-zinc-700 text-zinc-100 hover:bg-zinc-700 transition-colors py-2 rounded-lg text-xs font-bold font-mono uppercase tracking-widest mt-2"
+                >
+                  Upload / Replace Image
+                </button>
+                <input
+                  type="file"
+                  accept="image/*"
+                  ref={fileInputRef}
+                  style={{ display: "none" }}
+                  onChange={handleFileChange}
+                />
+              </div>
+            )}
+
+            {/* Animated & Speed */}
+            <div className="border-t border-zinc-100 dark:border-zinc-800 pt-4 mt-2">
+              <div className="flex items-center justify-between">
+                <label htmlFor="bg-animate-checkbox" className="text-[10px] text-zinc-400 font-mono">Animate Background</label>
+                <input
+                  id="bg-animate-checkbox"
+                  type="checkbox"
+                  checked={selectedElement.properties.animated || false}
+                  onChange={(e) => handlePropertyChange("animated", e.target.checked)}
+                  className="w-4 h-4 cursor-pointer accent-indigo-600"
+                />
+              </div>
+
+              {(selectedElement.properties.animated || selectedElement.properties.shaderEffect && selectedElement.properties.shaderEffect !== "none") && (
+                <div className="mt-3">
+                  <label htmlFor="bg-speed-range" className="text-[10px] text-zinc-400 font-mono">
+                    Animation Speed: {(selectedElement.properties.speed ?? 1.0).toFixed(1)}x
+                  </label>
+                  <input
+                    id="bg-speed-range"
+                    type="range"
+                    min="0.1"
+                    max="5.0"
+                    step="0.1"
+                    value={selectedElement.properties.speed ?? 1.0}
+                    onChange={(e) => handlePropertyChange("speed", Number(e.target.value))}
+                    className="w-full cursor-pointer accent-indigo-600 mt-1"
+                  />
+                </div>
+              )}
+            </div>
