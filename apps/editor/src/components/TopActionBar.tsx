@@ -333,3 +333,112 @@ export function TopActionBar() {
       throw new Error("Could not persist the selected background: " + (err?.message || ""));
     }
   };
+
+  const handlePublishSubmit = async () => {
+    if (!publishTitle.trim()) {
+      alert("Please enter a title.");
+      return;
+    }
+    setIsPublishing(true);
+    try {
+      const elements = useEditorStore.getState().elements;
+      const bg = useEditorStore.getState().background;
+
+      const dims = CATEGORY_DIMENSIONS[publishCategory] || { width: 1920, height: 1080, aspectRatio: "16:9" };
+
+      // Admin only: persist the selected background to R2 if it's still a
+      // session blob, then swap in the public URL so canvas_json references a
+      // loadable asset. Also sync the store so the live canvas keeps rendering.
+      const persistedBgUrl = await persistBackgroundToR2(bg.url);
+      const persistedBg = persistedBgUrl !== bg.url ? { ...bg, url: persistedBgUrl } : bg;
+      if (persistedBgUrl !== bg.url) {
+        useEditorStore.getState().updateBackground({ url: persistedBgUrl });
+      }
+
+      if (templateId) {
+        // Edit existing template
+        const { error } = await supabase
+          .from("templates")
+          .update({
+            title: publishTitle,
+            category: publishCategory,
+            visibility_tier: publishVisibility,
+            width: dims.width,
+            height: dims.height,
+            aspect_ratio: dims.aspectRatio,
+            canvas_json: { layers: elements, background: persistedBg }
+          })
+          .eq("id", templateId);
+
+        if (error) throw error;
+        alert("Template updated successfully!");
+
+        useEditorStore.getState().updateTemplateDetails({
+          title: publishTitle,
+          category: publishCategory
+        });
+        useEditorStore.getState().setCanvasSize(dims.width, dims.height);
+      } else {
+        // Create new template
+        const { data: { session } } = await supabase.auth.getSession();
+        const userId = session?.user?.id;
+
+        const { data, error } = await supabase
+          .from("templates")
+          .insert({
+            title: publishTitle,
+            category: publishCategory,
+            visibility_tier: publishVisibility,
+            width: dims.width,
+            height: dims.height,
+            aspect_ratio: dims.aspectRatio,
+            canvas_json: { layers: elements, background: persistedBg },
+            is_public: true,
+            created_by: userId,
+            updated_by: userId
+          })
+          .select()
+          .single();
+
+        if (error) throw error;
+        alert("Template created successfully!");
+        if (data?.id) {
+          useEditorStore.getState().setTemplateDetails({
+            id: data.id,
+            title: data.title,
+            category: data.category || "display",
+            isAdmin: true
+          });
+          useEditorStore.getState().setCanvasSize(data.width, data.height);
+        }
+      }
+      setPublishModalOpen(false);
+    } catch (err: any) {
+      console.error(err);
+      alert("Failed to publish template: " + err.message);
+    } finally {
+      setIsPublishing(false);
+    }
+  };
+
+  const handleDeleteTemplate = async () => {
+    if (!templateId) return;
+    if (window.confirm("Are you sure you want to delete this template? This action cannot be undone.")) {
+      setIsPublishing(true);
+      try {
+        const { error } = await supabase
+          .from("templates")
+          .delete()
+          .eq("id", templateId);
+        if (error) throw error;
+        alert("Template deleted successfully!");
+        setPublishModalOpen(false);
+        window.location.href = "http://localhost:3000/marketplace";
+      } catch (err: any) {
+        console.error(err);
+        alert("Failed to delete template: " + err.message);
+      } finally {
+        setIsPublishing(false);
+      }
+    }
+  };
