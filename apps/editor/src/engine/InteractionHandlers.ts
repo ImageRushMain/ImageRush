@@ -133,3 +133,76 @@ export class InteractionHandlers {
       }
     }
   }
+
+  private onMouseMove(e: MouseEvent): void {
+    if (this.isDraggingViewport) {
+      const dx = e.clientX - this.dragStartX;
+      const dy = e.clientY - this.dragStartY;
+      this.viewportManager.setPan(this.lastPanX + dx, this.lastPanY + dy);
+      return;
+    }
+
+    if (this.activeDrag) {
+      const canvas = (this.app as any).canvas || (this.app as any).view;
+      const rect = canvas.getBoundingClientRect();
+      const mouseX = e.clientX - rect.left;
+      const mouseY = e.clientY - rect.top;
+
+      const worldX = (mouseX - this.viewportManager.panX) / this.viewportManager.zoom;
+      const worldY = (mouseY - this.viewportManager.panY) / this.viewportManager.zoom;
+
+      const dx = worldX - this.activeDrag.startX;
+      const dy = worldY - this.activeDrag.startY;
+
+      const updates: any = {};
+      const { initialX, initialY, initialW, initialH } = this.activeDrag;
+
+      if (this.activeDrag.type === "move") {
+        updates.x = initialX + dx;
+        updates.y = initialY + dy;
+      } else if (this.activeDrag.type === "resize") {
+        let newX = initialX;
+        let newY = initialY;
+        let newW = initialW;
+        let newH = initialH;
+
+        if (this.activeDrag.corner === "tl") {
+          newX += dx; newY += dy;
+          newW -= dx; newH -= dy;
+        } else if (this.activeDrag.corner === "tr") {
+          newY += dy;
+          newW += dx; newH -= dy;
+        } else if (this.activeDrag.corner === "bl") {
+          newX += dx;
+          newW -= dx; newH += dy;
+        } else if (this.activeDrag.corner === "br") {
+          newW += dx; newH += dy;
+        }
+
+        if (newW > 10) { updates.x = newX; updates.width = newW; }
+        if (newH > 10) { updates.y = newY; updates.height = newH; }
+      }
+
+      useEditorStore.getState().updateElement(this.activeDrag.id, updates);
+    }
+  }
+
+  private onMouseUp(): void {
+    this.isDraggingViewport = false;
+    if (this.activeDrag) {
+      useEditorStore.getState().saveHistory();
+      this.activeDrag = null;
+    }
+  }
+
+  private onWheel(e: WheelEvent): void {
+    e.preventDefault();
+    const zoomIntensity = 0.05;
+    const currentZoom = this.viewportManager.zoom;
+    const delta = -e.deltaY;
+
+    const newZoom = delta > 0 ? currentZoom + zoomIntensity : currentZoom - zoomIntensity;
+    
+    this.viewportManager.setZoom(newZoom);
+  }
+}
