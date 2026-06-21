@@ -113,3 +113,76 @@ export class PixiCanvasEngine {
 
 
     this.syncElements(useEditorStore.getState().elements);
+
+    // Subscribe to elements/transform updates to sync elements and redraw selection boxes
+    this.unsubscribeStore = useEditorStore.subscribe(
+      (state) => state.elements,
+      (elements) => {
+        this.syncElements(elements);
+        if (this.selectionManager) {
+          this.selectionManager.drawSelectionBoxes();
+        }
+      }
+    );
+
+
+
+    this.unsubscribeSelection = useEditorStore.subscribe(
+      (state) => state.selectedIds,
+      (selectedIds) => {
+        if (this.selectionManager) {
+          this.selectionManager.setSelection(selectedIds);
+        }
+      }
+    );
+
+    // Setup viewport auto-centering
+    this.viewportManager.centerViewport();
+
+    // Start rendering frame tick
+    this.app.ticker.add(this.renderTick, this);
+
+    // Watch resize operations
+    this.resizeObserver = new ResizeObserver(() => this.handleResize());
+    this.resizeObserver.observe(this.config.container);
+  }
+
+
+
+  public syncElements(elements: CanvasElement[]): void {
+    SceneBuilder.syncElements(this.stageContainer, elements, this.timeAccumulator);
+  }
+
+  private renderTick(): void {
+    const elapsedSeconds = this.app.ticker.elapsedMS / 1000.0;
+    const previewFormat = useEditorStore.getState().previewFormat;
+    const elements = useEditorStore.getState().elements;
+
+    // If live preview is in PNG mode, pause all animation time progression
+    const isPaused = previewFormat === "png";
+
+    if (isPaused) {
+      this.timeAccumulator = 0;
+    } else {
+      this.timeAccumulator += elapsedSeconds;
+    }
+
+    // Update filter uniforms for all elements
+    this.stageContainer.children.forEach((child) => {
+      const elData = elements.find(e => e.id === child.name);
+      const isAnimated = elData?.properties?.animated !== false; // default true for older items if not specified
+
+      if (child.filters) {
+        child.filters.forEach((filter) => {
+          if ('uniforms' in filter && 'uTime' in filter.uniforms) {
+            if (isPaused) {
+              filter.uniforms.uTime = 0;
+            } else if (isAnimated) {
+              filter.uniforms.uTime = this.timeAccumulator;
+            }
+          }
+        });
+      }
+
+      if (child instanceof PIXI.TilingSprite) {
+        if (isPaused) {
