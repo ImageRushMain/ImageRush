@@ -186,3 +186,57 @@ export class PixiCanvasEngine {
 
       if (child instanceof PIXI.TilingSprite) {
         if (isPaused) {
+          child.tilePosition.x = 0;
+          child.tilePosition.y = 0;
+        } else if (isAnimated) {
+          const speed = elData?.properties?.speed ?? 1.0;
+          const moveAmount = elapsedSeconds * speed * 50.0;
+          child.tilePosition.x += moveAmount;
+          child.tilePosition.y += moveAmount;
+        }
+      }
+    });
+  }
+
+  private handleResize(): void {
+    if (this.app) {
+      const w = this.config.container.clientWidth;
+      const h = this.config.container.clientHeight;
+      this.app.renderer.resize(w, h);
+      this.viewportManager.centerViewport();
+    }
+  }
+
+  public destroy(): void {
+    this.destroyed = true;
+    if (this.resizeObserver) {
+      this.resizeObserver.disconnect();
+    }
+    if (this.unsubscribeStore) {
+      this.unsubscribeStore();
+    }
+
+    if (this.unsubscribeSelection) {
+      this.unsubscribeSelection();
+    }
+    if (this.app && this.app.ticker) {
+      this.app.ticker.remove(this.renderTick, this);
+    }
+    if (this.interactionHandlers) {
+      this.interactionHandlers.destroy();
+    }
+    if (this.assetPreloader) {
+      this.assetPreloader.destroy();
+    }
+    // Clean up active textures to avoid memory leaks
+    if (this.stageContainer && this.stageContainer.children) {
+      const currentChildren = [...this.stageContainer.children];
+      currentChildren.forEach((child) => {
+        child.destroy({ children: true });
+      });
+    }
+    if (this.app) {
+      this.app.destroy(true, { children: true });
+    }
+  }
+}
