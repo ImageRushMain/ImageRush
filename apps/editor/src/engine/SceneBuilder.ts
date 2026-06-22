@@ -237,3 +237,93 @@ export class SceneBuilder {
           } else {
             (child as any)._effectFilter = null;
           }
+
+          if (animation !== "none") {
+            let filter = (child as any)._animFilter;
+            let filterTypeChanged = false;
+
+            if (animation === "vortex_cinematic_sequence" && !(filter instanceof VortexSequenceFilter)) filterTypeChanged = true;
+
+            if (!filter || filterTypeChanged) {
+              if (animation === "vortex_cinematic_sequence") filter = new VortexSequenceFilter();
+              (child as any)._animFilter = filter;
+            }
+
+            if (filter) {
+              const speed = props.animationConfig?.speed ?? props.speed ?? 1.0;
+              filter.uniforms.uSpeed = speed;
+              filter.uniforms.uTime = time;
+
+              if (animation === "vortex_cinematic_sequence") {
+                const scenes = props.animationConfig?.scenes || {};
+                filter.uniforms.uTrailsEnabled = scenes.trails?.enabled ?? true;
+                filter.uniforms.uTrailsDuration = scenes.trails?.duration ?? 1.0;
+                filter.uniforms.uTrailsColor = hexToRgbArray(scenes.trails?.color || "#ff0000");
+                filter.uniforms.uShatterEnabled = scenes.shatter?.enabled ?? true;
+                filter.uniforms.uShatterDuration = scenes.shatter?.duration ?? 1.0;
+                filter.uniforms.uShatterColor = hexToRgbArray(scenes.shatter?.color || "#ff3333");
+                filter.uniforms.uVortexEnabled = scenes.vortex?.enabled ?? true;
+                filter.uniforms.uVortexDuration = scenes.vortex?.duration ?? 0.5;
+                filter.uniforms.uVortexColor = hexToRgbArray(scenes.vortex?.color || "#ff0000");
+                filter.uniforms.uRevealEnabled = scenes.reveal?.enabled ?? true;
+                filter.uniforms.uRevealDuration = scenes.reveal?.duration ?? 0.5;
+                filter.uniforms.uRevealColor = hexToRgbArray(scenes.reveal?.color || "#ff0000");
+              }
+              elementFilters.push(filter);
+            }
+          } else {
+            (child as any)._animFilter = null;
+          }
+
+          child.filters = elementFilters.length > 0 ? elementFilters : null;
+        } else if (el.type === "shape" && child instanceof PIXI.Graphics) {
+          child.clear();
+          const fillColor = el.properties.fill ? parseInt(el.properties.fill.replace("#", "0x")) : 0x000000;
+          const strokeColor = el.properties.stroke ? parseInt(el.properties.stroke.replace("#", "0x")) : 0x000000;
+          const strokeThickness = el.properties.strokeThickness || 0;
+
+          if (typeof (child as any).lineStyle === "function") {
+            if (strokeThickness > 0) {
+              (child as any).lineStyle(strokeThickness, strokeColor, 1);
+            }
+            (child as any).beginFill(fillColor, 1);
+            if (el.properties.shape === "circle") {
+              (child as any).drawCircle(el.width / 2, el.height / 2, Math.min(el.width, el.height) / 2);
+            } else {
+              const borderRadius = el.properties.borderRadius || 0;
+              if (borderRadius > 0) {
+                (child as any).drawRoundedRect(0, 0, el.width, el.height, borderRadius);
+              } else {
+                (child as any).drawRect(0, 0, el.width, el.height);
+              }
+            }
+            (child as any).endFill();
+          } else {
+            if (el.properties.shape === "circle") {
+              const radius = Math.min(el.width, el.height) / 2;
+              (child as any).circle(el.width / 2, el.height / 2, radius);
+            } else {
+              const borderRadius = el.properties.borderRadius || 0;
+              if (borderRadius > 0) {
+                (child as any).roundRect(0, 0, el.width, el.height, borderRadius);
+              } else {
+                (child as any).rect(0, 0, el.width, el.height);
+              }
+            }
+            (child as any).fill({ color: fillColor });
+            if (strokeThickness > 0) {
+              (child as any).stroke({ color: strokeColor, width: strokeThickness });
+            }
+          }
+          child.pivot.set(el.width / 2, el.height / 2);
+        }
+      }
+    });
+
+    stageContainer.children.sort((a, b) => {
+      const az = (a as any).zIndexValue ?? 0;
+      const bz = (b as any).zIndexValue ?? 0;
+      return az - bz;
+    });
+  }
+}
