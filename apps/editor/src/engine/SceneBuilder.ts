@@ -118,3 +118,122 @@ export class SceneBuilder {
           } else {
             bg.tint = 0xffffff;
           }
+
+          const filters: PIXI.Filter[] = [];
+
+          if (el.type === "background_shader") {
+            let shaderFilter = (bg as any)._shaderFilter;
+            if (!(shaderFilter instanceof CustomShaderBackgroundFilter)) {
+              shaderFilter = new CustomShaderBackgroundFilter();
+              (bg as any)._shaderFilter = shaderFilter;
+            }
+            shaderFilter.uniforms.uSpeed = el.properties.speed ?? 1.0;
+            filters.push(shaderFilter);
+          } else {
+            (bg as any)._shaderFilter = null;
+          }
+
+          const colorMatrix = new PIXI.ColorMatrixFilter();
+          let hasColorAdjustment = false;
+          
+          if (el.properties.brightness !== undefined && el.properties.brightness !== 1.0) { colorMatrix.brightness(el.properties.brightness, false); hasColorAdjustment = true; }
+          if (el.properties.contrast !== undefined && el.properties.contrast !== 1.0) { colorMatrix.contrast(el.properties.contrast, false); hasColorAdjustment = true; }
+          if (el.properties.saturation !== undefined && el.properties.saturation !== 1.0) { colorMatrix.saturate(el.properties.saturation, false); hasColorAdjustment = true; }
+          if (el.properties.hue !== undefined && el.properties.hue !== 0) { colorMatrix.hue(el.properties.hue, false); hasColorAdjustment = true; }
+          if (el.properties.grayscale !== undefined && el.properties.grayscale > 0) { colorMatrix.greyscale(el.properties.grayscale, false); hasColorAdjustment = true; }
+          if (el.properties.sepia !== undefined && el.properties.sepia > 0) { colorMatrix.sepia(false); hasColorAdjustment = true; }
+          if (el.properties.invert !== undefined && el.properties.invert > 0) { colorMatrix.negative(false); hasColorAdjustment = true; }
+
+          if (hasColorAdjustment) filters.push(colorMatrix);
+
+          if (el.properties.blur !== undefined && el.properties.blur > 0) {
+            const blurFilter = new PIXI.BlurFilter();
+            blurFilter.blur = el.properties.blur;
+            filters.push(blurFilter);
+          }
+
+          bg.filters = filters.length > 0 ? filters : null;
+        } else if (el.type === "image" && child instanceof PIXI.Sprite) {
+          const currentUrl = (child.texture as any)?.baseTexture?.resource?.src;
+          if (el.properties.url && currentUrl !== el.properties.url) {
+            child.texture = PIXI.Texture.from(el.properties.url);
+          }
+          child.width = el.width;
+          child.height = el.height;
+          child.pivot.set(child.texture.width / 2, child.texture.height / 2);
+        } else if (el.type === "text" && child instanceof PIXI.Container) {
+          child.removeChildren().forEach((c) => c.destroy({ children: true, texture: true }));
+
+          const props = el.properties || {};
+          const content = props.textContent !== undefined ? props.textContent : (props.text || "");
+          const font = props.textFont || props.fontFamily || "Arial";
+          const size = props.fontSize || el.height;
+          const fill = props.fontColor || props.fill || "#ffffff";
+          const spacing = props.letterSpacing || 0;
+          const effect = props.textEffect || props.shaderEffect || "none";
+          const extColor = props.extrusionColor || props.effectColor || "#4f46e5";
+          const depth = props.extrusionDepth !== undefined ? props.extrusionDepth : 5;
+
+          const baseStyle = new PIXI.TextStyle({
+            fontFamily: font,
+            fontSize: size,
+            fill: fill,
+            fontWeight: props.fontWeight || "normal",
+            align: props.align || "left",
+            letterSpacing: spacing,
+          });
+
+          if (effect === "3d_extrude") {
+            const extStyle = new PIXI.TextStyle({
+              fontFamily: font,
+              fontSize: size,
+              fill: extColor,
+              fontWeight: props.fontWeight || "normal",
+              align: props.align || "left",
+              letterSpacing: spacing,
+            });
+
+            for (let i = depth; i > 0; i--) {
+              const layer = new PIXI.Text(content, extStyle);
+              layer.x = i * 0.7;
+              layer.y = i * 0.7;
+              child.addChild(layer);
+            }
+          }
+
+          const frontText = new PIXI.Text(content, baseStyle);
+          frontText.x = 0;
+          frontText.y = 0;
+          child.addChild(frontText);
+
+          child.pivot.set(frontText.width / 2, frontText.height / 2);
+
+          const animation = props.textAnimation || "none";
+          const elementFilters: PIXI.Filter[] = [];
+
+          if (effect !== "none" && effect !== "3d_extrude") {
+            let filter = (child as any)._effectFilter;
+            let filterTypeChanged = false;
+
+            if (effect === "cinematic_glow" && !(filter instanceof CinematicGlowFilter)) filterTypeChanged = true;
+
+            if (!filter || filterTypeChanged) {
+              if (effect === "cinematic_glow") filter = new CinematicGlowFilter();
+              (child as any)._effectFilter = filter;
+            }
+
+            if (filter) {
+              const speed = props.animationConfig?.speed ?? props.speed ?? 1.0;
+              filter.uniforms.uSpeed = speed;
+              filter.uniforms.uTime = time;
+
+              if (effect === "cinematic_glow") {
+                filter.uniforms.uGlowColor = hexToRgbArray(props.effectColor || "#ff0000");
+                filter.uniforms.uGlowIntensity = props.effectConfig?.glowIntensity ?? 1.5;
+                filter.uniforms.uEdgeFringing = props.effectConfig?.edgeFringing ?? 0.2;
+              }
+              elementFilters.push(filter);
+            }
+          } else {
+            (child as any)._effectFilter = null;
+          }
