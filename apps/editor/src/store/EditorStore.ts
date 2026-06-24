@@ -207,3 +207,78 @@ export const useEditorStore = create<EditorStore>()(
         historyIndex: nextHistory.length - 1,
       });
     },
+
+    undo: () => {
+      if (historyDebounceTimer) clearTimeout(historyDebounceTimer);
+      const { history, historyIndex } = get();
+      if (historyIndex > 0) {
+        const nextIndex = historyIndex - 1;
+        const nextEntry = history[nextIndex];
+        const nextElements = structuredClone(nextEntry.elements);
+        set({
+          elements: nextElements,
+          historyIndex: nextIndex,
+          selectedIds: [],
+        });
+      }
+    },
+
+    redo: () => {
+      if (historyDebounceTimer) clearTimeout(historyDebounceTimer);
+      const { history, historyIndex } = get();
+      if (historyIndex < history.length - 1) {
+        const nextIndex = historyIndex + 1;
+        const nextEntry = history[nextIndex];
+        const nextElements = structuredClone(nextEntry.elements);
+        set({
+          elements: nextElements,
+          historyIndex: nextIndex,
+          selectedIds: [],
+        });
+      }
+    },
+
+    setZoom: (zoom) => {
+      const boundedZoom = Math.max(0.1, Math.min(5.0, zoom));
+      set({ zoom: boundedZoom });
+    },
+
+    setPan: (panX, panY) => set({ panX, panY }),
+
+    setCanvasSize: (canvasWidth, canvasHeight) => set({ canvasWidth, canvasHeight }),
+
+    fitToContainer: (containerWidth, containerHeight) => {
+      const { canvasWidth, canvasHeight } = get();
+      if (!canvasWidth || !canvasHeight) return;
+      const widthRatio = (containerWidth * 0.85) / canvasWidth;
+      const heightRatio = (containerHeight * 0.85) / canvasHeight;
+      const calculatedZoom = Math.min(widthRatio, heightRatio, 1.0);
+      const zoom = Math.max(0.1, Math.min(5.0, calculatedZoom));
+      const panX = (containerWidth - canvasWidth * zoom) / 2;
+      const panY = (containerHeight - canvasHeight * zoom) / 2;
+      set({ zoom, panX, panY });
+    },
+
+    setActiveTool: (activeTool) => set({ activeTool }),
+
+    setPreloading: (isPreloading) => set({ isPreloading }),
+
+    setExporting: (isExporting) => set({ isExporting }),
+
+    reorderLayers: (startIndex, endIndex) => {
+      const { elements } = get();
+      const result = Array.from(elements);
+      const [removed] = result.splice(startIndex, 1);
+      result.splice(endIndex, 0, removed);
+
+      // Reassign sequential zIndex values to lock dynamic layer orders
+      const updated = result.map((el, index) => ({
+        ...el,
+        zIndex: index,
+      }));
+
+      set({ elements: updated });
+      get().saveHistory();
+    },
+  }))
+);
