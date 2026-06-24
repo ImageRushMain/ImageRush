@@ -118,3 +118,92 @@ export const useEditorStore = create<EditorStore>()(
       templateTitle: updates.title !== undefined ? updates.title : state.templateTitle,
       templateCategory: updates.category !== undefined ? updates.category : state.templateCategory,
     })),
+
+    setElements: (elements) => {
+      set({ elements });
+      get().saveHistory();
+    },
+
+    addElement: (element) => {
+      const { elements } = get();
+      const zIndex = elements.length > 0 ? Math.max(...elements.map((e) => e.zIndex)) + 1 : 0;
+      const newElement: CanvasElement = { ...element, zIndex };
+      set({ elements: [...elements, newElement], selectedIds: [newElement.id] });
+      get().saveHistory();
+    },
+
+    updateElement: (id, updates) => {
+      const { elements } = get();
+      const updated = elements.map((el) => {
+        if (el.id === id) {
+          if (el.locked && (updates.x !== undefined || updates.y !== undefined || updates.width !== undefined || updates.height !== undefined || updates.rotation !== undefined)) {
+            return el; // Prevent transform updates if locked
+          }
+          
+          let newProperties = el.properties;
+          if (updates.properties) {
+            const props = updates.properties;
+            newProperties = { ...el.properties, ...props };
+            
+            // Check if any independent text property changed
+            const textKeys = [
+              'textContent', 'textFont', 'fontSize', 'fontColor',
+              'letterSpacing', 'textEffect', 'effectColor', 'textAnimation', 'animationConfig'
+            ];
+            const hasChanged = textKeys.some(
+              (key) => props[key] !== undefined && props[key] !== el.properties[key]
+            );
+            if (hasChanged && el.type === "text") {
+              newProperties.appliedPresetId = 'Custom';
+            }
+          }
+          
+          return { ...el, ...updates, properties: newProperties };
+        }
+        return el;
+      });
+      set({ elements: updated });
+      
+      if (historyDebounceTimer) {
+        clearTimeout(historyDebounceTimer);
+      }
+      historyDebounceTimer = setTimeout(() => {
+        get().saveHistory();
+      }, 300);
+    },
+
+    removeElement: (id) => {
+      const { elements, selectedIds } = get();
+      set({
+        elements: elements.filter((el) => el.id !== id),
+        selectedIds: selectedIds.filter((selId) => selId !== id),
+      });
+      get().saveHistory();
+    },
+
+    setSelectedIds: (ids) => {
+      const lockedIds = get().elements.filter((e) => e.locked).map((e) => e.id);
+      const filteredIds = ids.filter((id) => !lockedIds.includes(id));
+      set({ selectedIds: filteredIds });
+    },
+
+    clearSelection: () => set({ selectedIds: [] }),
+
+    saveHistory: () => {
+      const { elements, history, historyIndex } = get();
+      const MAX_HISTORY = 50;
+      const newHistory = history.slice(0, historyIndex + 1);
+      
+      // Deep clone elements to prevent reference mutations
+      const copiedElements = structuredClone(elements);
+
+      let nextHistory = [...newHistory, { elements: copiedElements }];
+      if (nextHistory.length > MAX_HISTORY) {
+        nextHistory = nextHistory.slice(nextHistory.length - MAX_HISTORY);
+      }
+
+      set({
+        history: nextHistory,
+        historyIndex: nextHistory.length - 1,
+      });
+    },
