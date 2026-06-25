@@ -1,0 +1,12 @@
+{
+  "extends": "../../packages/typescript-config/vite.json",
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["./src/*"]
+    },
+    "types": ["@webgpu/types", "vite/client"]
+  },
+  "include": ["src"],
+  "exclude": ["src/shaders/_archive"]
+}
