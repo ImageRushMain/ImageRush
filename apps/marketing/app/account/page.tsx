@@ -175,3 +175,190 @@ function AccountInner() {
       showToast("Failed to save: " + msg);
     }
   };
+
+  if (!user) {
+    return (
+      <div className="w-full min-h-[100dvh] bg-[#09090b] text-[#f5f5f5] flex flex-col items-center justify-center p-6 text-center">
+        <Card hoverGlow className="max-w-md p-8 bg-[#111113] border-[#1d1d20] rounded-[2.5rem] flex flex-col items-center gap-6">
+          <div className="w-14 h-14 rounded-full bg-zinc-900 border border-[#1d1d20] flex items-center justify-center text-xl text-zinc-500">
+            <span role="img" aria-label="User avatar placeholder">👤</span>
+          </div>
+          <div>
+            <h1 className="text-2xl font-black font-display tracking-tight text-white">Access Dashboard</h1>
+            <p className="text-xs text-zinc-400 mt-2 max-w-xs">
+              Please sign in using your verified tenant credentials to review profiles, credit allocations, and subscription statuses.
+            </p>
+          </div>
+          <div className="w-full flex flex-col gap-3">
+            <Button
+              variant="primary"
+              onClick={() => signInWithGoogle()}
+              className="w-full gap-2.5 justify-center py-3 rounded-xl font-bold text-xs text-white"
+            >
+              <GoogleLogo size={14} weight="bold" aria-hidden="true" />
+              <span>Continue with Google</span>
+            </Button>
+            <a href="/" className="text-xs text-zinc-500 hover:text-zinc-400 font-mono">
+              Return to Homepage
+            </a>
+          </div>
+        </Card>
+      </div>
+    );
+  }
+
+  // Determine auth provider details
+  const authProvider: string = user.app_metadata?.provider || user.identities?.[0]?.provider || "email";
+  const authLabel = AUTH_LABELS[authProvider] ?? `${authProvider} Auth`;
+  
+  // Subscription parameters
+  const isPro = subscription?.status === "active" || profile?.role === "admin";
+  const planName = isPro ? "Professional Plan" : "Starter Plan";
+  const isAdmin = profile?.role === "admin";
+
+  // Credits allocation — guard against NaN from null/undefined Supabase values
+  const currentCredits = Number(credits?.balance ?? 50);
+  const rawMax = Number(credits?.allocated ?? 50);
+  const maxCredits = isNaN(rawMax) || rawMax === 0 ? 50 : rawMax;
+
+  // Format Join Date
+  const joinDate = user.created_at
+    ? new Date(user.created_at).toLocaleDateString("en-US", {
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+      })
+    : "Unknown Date";
+
+  return (
+    <div className="w-full min-h-[100dvh] bg-[#09090b] text-[#f5f5f5] pb-24 pt-32 px-6 md:px-12 relative overflow-hidden">
+      
+      {/* Toast popup */}
+      {toastMessage && (
+        <div className="fixed bottom-6 right-6 px-5 py-3 rounded-xl bg-cyan-900 border border-cyan-400 text-cyan-100 text-xs font-mono shadow-neon z-[100] animate-bounce">
+          {toastMessage}
+        </div>
+      )}
+
+      {/* Background radial effects */}
+      <div className="absolute top-0 left-1/4 w-[500px] h-[500px] rounded-full bg-cyan-500/5 blur-[120px] pointer-events-none" />
+      <div className="absolute bottom-0 right-1/4 w-[400px] h-[400px] rounded-full bg-indigo-500/5 blur-[100px] pointer-events-none" />
+
+      <main className="max-w-4xl mx-auto flex flex-col gap-10 relative z-10">
+        
+        {/* Title Header */}
+        <header className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 pb-6 border-b border-[#1d1d20]">
+          <div>
+            <span className="text-xs font-mono uppercase tracking-[0.2em] text-[#3B82F6]">Workspace Identity</span>
+            <h1 className="text-4xl font-black tracking-tight mt-1 font-display text-white">Profile Panel.</h1>
+          </div>
+
+          <div className="flex items-center gap-3">
+            {isAdmin && (
+              <a href="/admin">
+                <Button 
+                  variant="primary" 
+                  className="rounded-xl text-xs font-semibold py-2 px-4 border border-cyan-400 bg-cyan-950/20 hover:bg-cyan-500/30 text-cyan-400 shadow-neon"
+                >
+                  <ShieldCheck size={14} className="mr-1.5 inline" aria-hidden="true" />
+                  <span>Go to Admin Panel</span>
+                </Button>
+              </a>
+            )}
+            <button
+              onClick={signOut}
+              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-[#111113] border border-[#1d1d20] hover:border-red-500/30 hover:text-red-400 transition-all text-xs font-semibold text-zinc-400 cursor-pointer"
+            >
+              <SignOut size={14} aria-hidden="true" />
+              <span>Log Out</span>
+            </button>
+          </div>
+        </header>
+
+        {/* Dashboard Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+          
+          {/* Column 1: Profile card with picture and username */}
+          <Card hoverGlow className="p-8 bg-[#111113] border-[#1d1d20] rounded-[2.5rem] flex flex-col items-center gap-6 md:col-span-1">
+            <span className="text-[10px] font-mono text-zinc-500 uppercase tracking-widest self-start">Avatar Photo</span>
+            
+            {/* Profile Pic Uploadable Frame */}
+            <div className="group relative w-32 h-32 rounded-full border-2 border-[#1d1d20] bg-zinc-900/60 overflow-hidden flex items-center justify-center shadow-lg">
+              {uploadedAvatar ? (
+                <img
+                  src={uploadedAvatar}
+                  alt="User Profile"
+                  className="w-full h-full object-cover"
+                  onError={() => setUploadedAvatar(null)}
+                />
+              ) : (
+                <span className="text-4xl text-zinc-500 font-bold uppercase">
+                  {user.email?.charAt(0)}
+                </span>
+              )}
+              {/* Overlay edit state */}
+              <label 
+                htmlFor="avatar-upload"
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    fileInputRef.current?.click();
+                  }
+                }}
+                className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 flex flex-col items-center justify-center gap-1.5 transition-all text-white text-[10px] font-mono font-bold cursor-pointer"
+              >
+                <UploadSimple size={18} aria-hidden="true" />
+                <span>Upload New</span>
+              </label>
+              <input
+                id="avatar-upload"
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleAvatarUpload}
+                className="sr-only"
+                aria-label="Upload profile picture"
+              />
+            </div>
+
+            {/* Username edits */}
+            <div className="w-full flex flex-col items-center gap-2 border-t border-[#1d1d20] pt-6">
+              {isEditingName ? (
+                <div className="flex items-center gap-2 w-full">
+                  <label htmlFor="account-username-input" className="sr-only">Edit Username</label>
+                  <input
+                    id="account-username-input"
+                    type="text"
+                    value={newUsername}
+                    onChange={(e) => setNewUsername(e.target.value)}
+                    className="flex-1 px-3 py-1.5 rounded-lg text-xs bg-[#09090b] border border-[#1d1d20] text-white focus:border-[#3B82F6] focus:outline-none placeholder-zinc-500"
+                    placeholder="Enter username"
+                  />
+                  <button
+                    onClick={handleSaveUsername}
+                    className="px-2.5 py-1.5 rounded-lg bg-[#3B82F6] hover:bg-[#2563eb] text-white text-xs font-semibold"
+                  >
+                    Save
+                  </button>
+                </div>
+              ) : (
+                <div className="flex items-center gap-2 justify-center">
+                  <span className="text-lg font-bold text-white tracking-tight font-display">
+                    {profile?.username || "Guest Operator"}
+                  </span>
+                  <button
+                    onClick={() => setIsEditingName(true)}
+                    className="text-zinc-500 hover:text-white transition-colors"
+                    title="Edit Username"
+                  >
+                    <PencilSimple size={14} aria-hidden="true" />
+                  </button>
+                </div>
+              )}
+              <span className="text-[10px] font-mono text-zinc-500 lowercase select-all">
+                {user.email}
+              </span>
+            </div>
+          </Card>
