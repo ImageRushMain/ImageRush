@@ -805,3 +805,290 @@ function AdminInner() {
             </div>
           </div>
         )}
+
+        {/* Global fonts tab */}
+        {activeTab === "fonts" && (
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            {/* Font creation form */}
+            <div className="bg-[#111113] border border-[#1d1d20] rounded-3xl p-6 h-fit flex flex-col gap-4">
+              <h3 className="text-base font-bold tracking-tight flex items-center gap-2 text-[#3B82F6]">
+                <Plus size={16} /> Register Global Font
+              </h3>
+              
+              {/* Check Custom Font File Upload form */}
+              <div className="border border-dashed border-[#1d1d20] bg-zinc-950 rounded-2xl p-4 text-center">
+                <input
+                  ref={fontFileInputRef}
+                  type="file"
+                  accept=".ttf,.woff,.woff2,.otf"
+                  onChange={handleFontFileUpload}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  disabled={uploadingFont}
+                  onClick={() => fontFileInputRef.current?.click()}
+                  className="mx-auto flex flex-col items-center gap-2 text-zinc-400 hover:text-[#3B82F6] transition-all cursor-pointer"
+                >
+                  <UploadSimple size={24} className={uploadingFont ? "animate-bounce text-[#3B82F6]" : ""} />
+                  <span className="text-[10px] font-mono leading-normal">
+                    {uploadingFont ? "Uploading File..." : "Click to Upload Custom Font File"}
+                  </span>
+                  <span className="text-[8px] text-zinc-600 block">.ttf, .woff, .woff2, or .otf formats supported</span>
+                </button>
+              </div>
+
+              <form onSubmit={handleAddFont} className="flex flex-col gap-4 text-xs">
+                <div>
+                  <label className="text-[10px] uppercase font-mono tracking-wider text-zinc-500">Font Name</label>
+                  <Input
+                    placeholder="Outfit"
+                    required
+                    value={fontForm.name}
+                    onChange={(e) => setFontForm({ ...fontForm, name: e.target.value })}
+                    className="bg-zinc-950 border-[#1d1d20] focus:border-[#3B82F6] text-white rounded-xl mt-1"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] uppercase font-mono tracking-wider text-zinc-500">Font Family</label>
+                  <Input
+                    placeholder="Outfit, sans-serif"
+                    required
+                    value={fontForm.family}
+                    onChange={(e) => setFontForm({ ...fontForm, family: e.target.value })}
+                    className="bg-zinc-950 border-[#1d1d20] focus:border-[#3B82F6] text-white rounded-xl mt-1"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] uppercase font-mono tracking-wider text-zinc-500">Font URL Address</label>
+                  <Input
+                    placeholder="https://fonts.gstatic.com/..."
+                    required
+                    value={fontForm.url}
+                    onChange={(e) => setFontForm({ ...fontForm, url: e.target.value })}
+                    className="bg-zinc-950 border-[#1d1d20] focus:border-[#3B82F6] text-white rounded-xl mt-1 font-mono text-[10px]"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] uppercase font-mono tracking-wider text-zinc-500">Source Type</label>
+                  <select
+                    value={fontForm.source}
+                    onChange={(e: any) => setFontForm({ ...fontForm, source: e.target.value })}
+                    className="w-full bg-zinc-950 border border-[#1d1d20] rounded-xl p-2 text-zinc-200 mt-1 font-semibold focus:outline-none"
+                  >
+                    <option value="google">Google Fonts API</option>
+                    <option value="custom">Custom CDN Upload</option>
+                  </select>
+                </div>
+                <Button variant="primary" type="submit" className="rounded-xl w-full bg-[#3B82F6] hover:bg-blue-600 text-white py-2.5 font-bold mt-2">
+                  Register Global Font
+                </Button>
+              </form>
+            </div>
+
+            {/* Fonts list */}
+            <div className="lg:col-span-2 flex flex-col gap-4">
+              <h2 className="text-xl font-bold tracking-tight flex items-center gap-2 text-white font-display">
+                <TextT size={20} /> System Font Files ({fonts.length})
+              </h2>
+              <div className="bg-[#111113] border border-[#1d1d20] rounded-3xl overflow-hidden shadow-lg">
+                <table className="w-full border-collapse text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-[#1d1d20] bg-black/40 font-mono uppercase tracking-widest text-zinc-500">
+                      <th className="p-4">Font Name</th>
+                      <th className="p-4">Family</th>
+                      <th className="p-4">Source</th>
+                      <th className="p-4">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {fonts.map((f) => (
+                      <tr key={f.id} className="border-b border-[#1d1d20] hover:bg-zinc-900/30 transition-colors">
+                        <td className="p-4 font-semibold text-zinc-200">
+                          {f.name}
+                        </td>
+                        <td className="p-4 font-mono text-zinc-400">
+                          {f.family}
+                        </td>
+                        <td className="p-4 font-mono uppercase text-[#3B82F6] text-[10px] font-bold">
+                          {f.source}
+                        </td>
+                        <td className="p-4">
+                          <button
+                            onClick={() => handleDeleteFont(f.id)}
+                            className="p-2 bg-rose-500/10 hover:bg-rose-500 hover:text-white rounded-lg text-rose-500 transition-all cursor-pointer"
+                          >
+                            <Trash size={14} />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                    {fonts.length === 0 && (
+                      <tr>
+                        <td colSpan={4} className="p-8 text-center text-zinc-500 font-mono">
+                          No global system fonts loaded.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Global text presets tab */}
+        {activeTab === "presets" && (
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            {/* Preset creation form */}
+            <div className="bg-[#111113] border border-[#1d1d20] rounded-3xl p-6 h-fit flex flex-col gap-4">
+              <h3 className="text-base font-bold tracking-tight flex items-center gap-2 text-[#3B82F6]">
+                {editingPresetId ? <PencilSimple size={16} /> : <Plus size={16} />} {editingPresetId ? "Edit Text Preset" : "Create Text Preset"}
+              </h3>
+              <form onSubmit={handleAddPreset} className="flex flex-col gap-4 text-xs">
+                <div>
+                  <label className="text-[10px] uppercase font-mono tracking-wider text-zinc-500">Preset Display Name</label>
+                  <Input
+                    placeholder="Neon Cyber Highlight"
+                    required
+                    value={presetForm.name}
+                    onChange={(e) => setPresetForm({ ...presetForm, name: e.target.value })}
+                    className="bg-zinc-950 border-[#1d1d20] focus:border-[#3B82F6] text-white rounded-xl mt-1"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] uppercase font-mono tracking-wider text-zinc-500">Font Family</label>
+                  <Input
+                    placeholder="Inter"
+                    required
+                    value={presetForm.fontFamily}
+                    onChange={(e) => setPresetForm({ ...presetForm, fontFamily: e.target.value })}
+                    className="bg-zinc-950 border-[#1d1d20] focus:border-[#3B82F6] text-white rounded-xl mt-1"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="text-[10px] uppercase font-mono tracking-wider text-zinc-500">Font Size (px)</label>
+                    <Input
+                      type="number"
+                      required
+                      value={presetForm.fontSize}
+                      onChange={(e) => setPresetForm({ ...presetForm, fontSize: Number(e.target.value) })}
+                      className="bg-zinc-950 border-[#1d1d20] focus:border-[#3B82F6] text-white rounded-xl mt-1"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] uppercase font-mono tracking-wider text-zinc-500">Fill Color</label>
+                    <div className="flex items-center gap-2 mt-1">
+                      <input
+                        type="color"
+                        value={presetForm.fillColor}
+                        onChange={(e) => setPresetForm({ ...presetForm, fillColor: e.target.value })}
+                        className="w-8 h-8 rounded-lg cursor-pointer bg-transparent border border-[#1d1d20]"
+                      />
+                      <span className="font-mono text-zinc-400 uppercase text-[10px]">{presetForm.fillColor}</span>
+                    </div>
+                  </div>
+                </div>
+
+
+
+                <div>
+                  <label className="text-[10px] uppercase font-mono tracking-wider text-zinc-500">Effects Schema JSON</label>
+                  <textarea
+                    placeholder='{"glow": "0 0 10px rgba(59, 130, 246, 0.5)"}'
+                    value={presetForm.effectsJson}
+                    onChange={(e) => setPresetForm({ ...presetForm, effectsJson: e.target.value })}
+                    className="w-full h-20 bg-zinc-950 border border-[#1d1d20] rounded-xl p-2.5 text-zinc-200 mt-1 font-mono focus:border-[#3B82F6] focus:outline-none text-[10px]"
+                  />
+                </div>
+                <div className="flex gap-3 mt-2">
+                  {editingPresetId && (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={resetPresetForm}
+                      className="rounded-xl flex-1 border border-[#1d1d20] text-zinc-300 hover:text-white py-2.5 font-bold"
+                    >
+                      Cancel
+                    </Button>
+                  )}
+                  <Button variant="primary" type="submit" className="rounded-xl flex-1 bg-[#3B82F6] hover:bg-blue-600 text-white py-2.5 font-bold">
+                    {editingPresetId ? "Save Changes" : "Create Text Preset"}
+                  </Button>
+                </div>
+              </form>
+            </div>
+
+            {/* Presets list */}
+            <div className="lg:col-span-2 flex flex-col gap-4">
+              <h2 className="text-xl font-bold tracking-tight flex items-center gap-2 text-white font-display">
+                <Palette size={20} /> System Text Presets ({presets.length})
+              </h2>
+              <div className="bg-[#111113] border border-[#1d1d20] rounded-3xl overflow-hidden shadow-lg">
+                <table className="w-full border-collapse text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-[#1d1d20] bg-black/40 font-mono uppercase tracking-widest text-zinc-500">
+                      <th className="p-4">Name</th>
+                      <th className="p-4">Font Family</th>
+                      <th className="p-4">Font Size</th>
+                      <th className="p-4">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {presets.map((p) => (
+                      <tr key={p.id} className="border-b border-[#1d1d20] hover:bg-zinc-900/30 transition-colors">
+                        <td className="p-4 font-semibold text-zinc-200">
+                          {p.name}
+                        </td>
+                        <td className="p-4 font-mono text-zinc-400">
+                          {p.font_family}
+                        </td>
+                        <td className="p-4 font-mono text-zinc-400">
+                          {p.font_size}px
+                        </td>
+                        <td className="p-4">
+                          <div className="flex items-center gap-2">
+                            <button
+                              onClick={() => handleEditPreset(p)}
+                              title="Edit preset"
+                              className="p-2 bg-[#3B82F6]/10 hover:bg-[#3B82F6] hover:text-white rounded-lg text-[#3B82F6] transition-all cursor-pointer"
+                            >
+                              <PencilSimple size={14} />
+                            </button>
+                            <button
+                              onClick={() => handleDeletePreset(p.id)}
+                              title="Delete preset"
+                              className="p-2 bg-rose-500/10 hover:bg-rose-500 hover:text-white rounded-lg text-rose-500 transition-all cursor-pointer"
+                            >
+                              <Trash size={14} />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                    {presets.length === 0 && (
+                      <tr>
+                        <td colSpan={4} className="p-8 text-center text-zinc-500 font-mono">
+                          No global text presets configured.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}
+
+export default function AdminPage() {
+  return (
+    <MarketingProvider>
+      <AdminInner />
+    </MarketingProvider>
+  );
+}
