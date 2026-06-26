@@ -362,3 +362,154 @@ function AccountInner() {
               </span>
             </div>
           </Card>
+
+          {/* Column 2: Profile settings stats panel */}
+          <div className="md:col-span-2 flex flex-col gap-6">
+            
+            {/* Account Details Box */}
+            <Card hoverGlow className="p-8 bg-[#111113] border-[#1d1d20] rounded-[2.5rem] flex flex-col gap-6">
+              <span className="text-[10px] font-mono text-zinc-500 uppercase tracking-widest block">Identity Specifications</span>
+              
+              <div className="grid grid-cols-2 gap-6 text-xs font-mono">
+                
+                {/* Auth Type */}
+                <div className="flex flex-col gap-1 border-l border-[#1d1d20] pl-4">
+                  <span className="text-zinc-500 uppercase text-[9px] tracking-wider">Credential Method</span>
+                  <span className="text-zinc-200 flex items-center gap-1.5 mt-1 font-semibold">
+                    {authProvider === "google" ? <GoogleLogo size={14} className="text-[#3B82F6]" aria-hidden="true" /> : <Envelope size={14} aria-hidden="true" />}
+                    <span>{authLabel}</span>
+                  </span>
+                </div>
+
+                {/* Join Date */}
+                <div className="flex flex-col gap-1 border-l border-[#1d1d20] pl-4">
+                  <span className="text-zinc-500 uppercase text-[9px] tracking-wider">Registration Date</span>
+                  <span className="text-zinc-200 mt-1 font-semibold flex items-center gap-1.5">
+                    <Calendar size={14} aria-hidden="true" />
+                    <span>{joinDate}</span>
+                  </span>
+                </div>
+
+
+                {/* Tier / Role */}
+                <div className="flex flex-col gap-1 border-l border-[#1d1d20] pl-4">
+                  <span className="text-zinc-500 uppercase text-[9px] tracking-wider">Subscription Tier</span>
+                  <span className="text-zinc-200 mt-1 font-semibold flex items-center gap-1.5">
+                    <CheckCircle size={14} className="text-[#3B82F6]" aria-hidden="true" />
+                    <span>{planName}</span>
+                  </span>
+                </div>
+
+              </div>
+            </Card>
+
+            {/* Credits & Refill Timer Panel */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              
+              {/* Credit Tracker */}
+              <Card hoverGlow className="p-6 bg-[#111113] border-[#1d1d20] rounded-[2rem] flex flex-col justify-between min-h-[160px]">
+                <div className="flex justify-between items-start">
+                  <span className="text-[10px] font-mono text-zinc-500 uppercase tracking-widest">Available Credits</span>
+                  <CreditCard size={16} className="text-[#3B82F6]" aria-hidden="true" />
+                </div>
+                
+                <div className="my-3 flex flex-col gap-1">
+                  <div className="flex items-baseline gap-1">
+                    <span className="text-3xl font-black text-white font-display">
+                      {currentCredits}
+                    </span>
+                    <span className="text-xs text-zinc-500 font-mono">
+                      / {maxCredits}
+                    </span>
+                  </div>
+                  {/* Progress bar */}
+                  <div className="w-full h-1 bg-zinc-800 rounded-full overflow-hidden mt-1.5">
+                    <div 
+                      className="h-full bg-[#3B82F6]"
+                      style={{ width: `${Math.min(100, (currentCredits / maxCredits) * 100)}%` }}
+                    />
+                  </div>
+                </div>
+
+                <span className="text-[9px] font-mono text-zinc-500">
+                  Refreshed on a monthly cycle.
+                </span>
+              </Card>
+
+              {/* Countdown Clock */}
+              <Card hoverGlow className="p-6 bg-[#111113] border-[#1d1d20] rounded-[2rem] flex flex-col justify-between min-h-[160px]">
+                <span className="text-[10px] font-mono text-zinc-500 uppercase tracking-widest block">Refill Countdown (UTC)</span>
+                
+                <div className="my-3 text-center">
+                  <span className="text-2xl font-black text-[#3B82F6] font-mono">
+                    Reset in: {String(timeLeft.hours).padStart(2, '0')}:{String(timeLeft.minutes).padStart(2, '0')}:{String(timeLeft.seconds).padStart(2, '0')}
+                  </span>
+                </div>
+
+                <span className="text-[9px] font-mono text-zinc-500">
+                  Credits are automatically refilled daily at midnight UTC.
+                </span>
+              </Card>
+
+            </div>
+
+          </div>
+
+        </div>
+
+      </main>
+    </div>
+  );
+}
+
+export default function AccountPage() {
+  return (
+    <MarketingProvider>
+      <AccountInner />
+    </MarketingProvider>
+  );
+}
+
+// Compression utility — center-crops to 256×256 WebP with proper resource cleanup
+async function compressAvatar(file: File): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const objectUrl = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl); // free memory immediately after decode
+      // Guard against zero-dimension images (corrupted files, unsupported codecs)
+      if (!img.naturalWidth || !img.naturalHeight) {
+        reject(new Error("Image has no valid dimensions — it may be corrupted or an unsupported format."));
+        return;
+      }
+      const canvas = document.createElement("canvas");
+      canvas.width = 256;
+      canvas.height = 256;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        reject(new Error("Canvas 2D context not available. Try a different browser."));
+        return;
+      }
+      // Use naturalWidth/naturalHeight (actual pixels, not CSS-rendered dimensions)
+      const size = Math.min(img.naturalWidth, img.naturalHeight);
+      const sx = (img.naturalWidth - size) / 2;
+      const sy = (img.naturalHeight - size) / 2;
+      try {
+        ctx.drawImage(img, sx, sy, size, size, 0, 0, 256, 256);
+      } catch (drawErr) {
+        reject(drawErr);
+        return;
+      }
+      canvas.toBlob(
+        (blob) => blob ? resolve(blob) : reject(new Error("WebP encoding unsupported in this browser")),
+        "image/webp",
+        0.75
+      );
+    };
+    img.onerror = (err) => {
+      URL.revokeObjectURL(objectUrl);
+      reject(err instanceof Error ? err : new Error("Image failed to load"));
+    };
+    img.src = objectUrl;
+  });
+}
