@@ -527,3 +527,281 @@ function AdminInner() {
       </div>
     );
   }
+
+  return (
+    <div className="w-full min-h-[100dvh] bg-[#09090b] text-[#f5f5f5] pb-24 pt-32 px-6 md:px-12 relative">
+      
+      {/* Toast popup */}
+      {toastMessage && (
+        <div className="fixed bottom-6 right-6 px-5 py-3 rounded-xl bg-cyan-900 border border-cyan-400 text-cyan-100 text-xs font-mono shadow-neon z-[100] animate-bounce">
+          {toastMessage}
+        </div>
+      )}
+
+      {/* Header */}
+      <header className="max-w-6xl mx-auto flex flex-col md:flex-row justify-between items-start md:items-center gap-6 mb-12 border-b border-[#1d1d20] pb-6">
+        <div>
+          <span className="text-xs font-mono uppercase tracking-[0.2em] text-[#3B82F6] flex items-center gap-2 font-bold">
+            <Gear size={14} className="animate-spin text-[#3B82F6]" /> System Control Dashboard
+          </span>
+          <h1 className="text-4xl md:text-5xl font-black tracking-tight mt-1 font-display text-white">
+            ImageRush Admin Panel
+          </h1>
+        </div>
+        <div className="flex items-center gap-3 bg-[#111113] border border-[#1d1d20] rounded-full py-1.5 px-4 text-xs font-mono text-zinc-400">
+          <User size={14} />
+          <span>{user.email} (Administrator)</span>
+        </div>
+      </header>
+
+      {/* Tabs Selector */}
+      <div className="max-w-6xl mx-auto mb-10 flex border-b border-[#1d1d20] gap-6">
+        <button
+          onClick={() => setActiveTab("templates")}
+          className={`pb-4 px-2 text-sm font-semibold transition-all relative ${
+            activeTab === "templates" ? "text-[#3B82F6]" : "text-zinc-500 hover:text-zinc-300"
+          }`}
+        >
+          <span>Templates Directory</span>
+          {activeTab === "templates" && (
+            <div className="absolute bottom-0 left-0 right-0 h-[2px] bg-[#3B82F6]" />
+          )}
+        </button>
+        <button
+          onClick={() => setActiveTab("fonts")}
+          className={`pb-4 px-2 text-sm font-semibold transition-all relative ${
+            activeTab === "fonts" ? "text-[#3B82F6]" : "text-zinc-500 hover:text-zinc-300"
+          }`}
+        >
+          <span>Global Fonts</span>
+          {activeTab === "fonts" && (
+            <div className="absolute bottom-0 left-0 right-0 h-[2px] bg-[#3B82F6]" />
+          )}
+        </button>
+        <button
+          onClick={() => setActiveTab("presets")}
+          className={`pb-4 px-2 text-sm font-semibold transition-all relative ${
+            activeTab === "presets" ? "text-[#3B82F6]" : "text-zinc-500 hover:text-zinc-300"
+          }`}
+        >
+          <span>Text Presets</span>
+          {activeTab === "presets" && (
+            <div className="absolute bottom-0 left-0 right-0 h-[2px] bg-[#3B82F6]" />
+          )}
+        </button>
+      </div>
+
+      {/* Content body */}
+      <main className="max-w-6xl mx-auto">
+        
+        {/* Templates directory view */}
+        {activeTab === "templates" && (
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            {/* Create Template Form */}
+            <div className="bg-[#111113] border border-[#1d1d20] rounded-3xl p-6 h-fit flex flex-col gap-4">
+              <h3 className="text-base font-bold tracking-tight flex items-center gap-2 text-[#3B82F6]">
+                <Plus size={16} /> Register New Template
+              </h3>
+              <form onSubmit={handleAddTemplate} className="flex flex-col gap-4 text-xs">
+                
+                <div>
+                  <label className="text-[10px] uppercase font-mono tracking-wider text-zinc-500">Template Title</label>
+                  <Input
+                    placeholder="Vaporwave Grid Shift"
+                    required
+                    value={templateForm.title}
+                    onChange={(e) => setTemplateForm({ ...templateForm, title: e.target.value })}
+                    className="bg-zinc-950 border-[#1d1d20] focus:border-[#3B82F6] text-white rounded-xl mt-1"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-[10px] uppercase font-mono tracking-wider text-zinc-500">Description</label>
+                  <textarea
+                    placeholder="Describe rendering characteristics..."
+                    value={templateForm.description}
+                    onChange={(e) => setTemplateForm({ ...templateForm, description: e.target.value })}
+                    className="w-full bg-zinc-950 border border-[#1d1d20] rounded-xl p-2.5 text-zinc-200 mt-1 focus:border-[#3B82F6] focus:outline-none placeholder-zinc-700"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="text-[10px] uppercase font-mono tracking-wider text-zinc-500">Category</label>
+                    <select
+                      value={templateForm.category}
+                      onChange={(e) => {
+                        const cat = e.target.value;
+                        const configs: Record<string, { w: number, h: number, aspect: string }> = {
+                          "YouTube Thumbnail": { w: 1280, h: 720, aspect: "16:9" },
+                          "YouTube Banner": { w: 2560, h: 1440, aspect: "16:9" },
+                          "Discord Profile Banner": { w: 600, h: 240, aspect: "5:2" },
+                          "Discord Server Banner": { w: 960, h: 540, aspect: "16:9" },
+                          "Discord PFP": { w: 1024, h: 1024, aspect: "1:1" },
+                          "Twitter Header": { w: 1500, h: 500, aspect: "3:1" },
+                          "Twitch Overlay": { w: 1920, h: 1080, aspect: "16:9" },
+                          "TikTok Background": { w: 1080, h: 1920, aspect: "9:16" },
+                          "Instagram Post": { w: 1080, h: 1080, aspect: "1:1" },
+                          "Instagram Story": { w: 1080, h: 1920, aspect: "9:16" }
+                        };
+                        const conf = configs[cat];
+                        setTemplateForm({
+                          ...templateForm,
+                          category: cat,
+                          width: conf ? conf.w : templateForm.width,
+                          height: conf ? conf.h : templateForm.height,
+                          aspectRatio: conf ? conf.aspect : templateForm.aspectRatio
+                        });
+                      }}
+                      className="w-full bg-zinc-950 border border-[#1d1d20] rounded-xl p-2 text-zinc-200 mt-1 font-semibold focus:outline-none"
+                    >
+                      <option value="YouTube Thumbnail">YouTube Thumbnail</option>
+                      <option value="YouTube Banner">YouTube Banner</option>
+                      <option value="Discord Profile Banner">Discord Profile Banner</option>
+                      <option value="Discord Server Banner">Discord Server Banner</option>
+                      <option value="Discord PFP">Discord PFP</option>
+                      <option value="Twitter Header">Twitter Header</option>
+                      <option value="Twitch Overlay">Twitch Overlay</option>
+                      <option value="TikTok Background">TikTok Background</option>
+                      <option value="Instagram Post">Instagram Post</option>
+                      <option value="Instagram Story">Instagram Story</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-[10px] uppercase font-mono tracking-wider text-zinc-500">Aspect Ratio</label>
+                    <Input
+                      placeholder="16:9"
+                      value={templateForm.aspectRatio}
+                      onChange={(e) => setTemplateForm({ ...templateForm, aspectRatio: e.target.value })}
+                      className="bg-zinc-950 border-[#1d1d20] focus:border-[#3B82F6] text-white rounded-xl mt-1"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="text-[10px] uppercase font-mono tracking-wider text-zinc-500">Width (px)</label>
+                    <Input
+                      type="number"
+                      value={templateForm.width}
+                      onChange={(e) => setTemplateForm({ ...templateForm, width: Number(e.target.value) })}
+                      className="bg-zinc-950 border-[#1d1d20] focus:border-[#3B82F6] text-white rounded-xl mt-1"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] uppercase font-mono tracking-wider text-zinc-500">Height (px)</label>
+                    <Input
+                      type="number"
+                      value={templateForm.height}
+                      onChange={(e) => setTemplateForm({ ...templateForm, height: Number(e.target.value) })}
+                      className="bg-zinc-950 border-[#1d1d20] focus:border-[#3B82F6] text-white rounded-xl mt-1"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-[10px] uppercase font-mono tracking-wider text-zinc-500">Pricing Tier</label>
+                  <select
+                    value={templateForm.visibilityTier}
+                    onChange={(e) => setTemplateForm({ ...templateForm, visibilityTier: e.target.value as "all" | "premium" })}
+                    className="w-full bg-zinc-950 border border-[#1d1d20] rounded-xl p-2 text-zinc-200 mt-1 font-semibold focus:outline-none"
+                  >
+                    <option value="all">Free Tier Template</option>
+                    <option value="premium">Premium Pro Template</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-[10px] uppercase font-mono tracking-wider text-zinc-500">Render Variables settings JSON</label>
+                  <textarea
+                    placeholder='{"roughness":0.1}'
+                    value={templateForm.settingsJson}
+                    onChange={(e) => setTemplateForm({ ...templateForm, settingsJson: e.target.value })}
+                    className="w-full h-16 bg-zinc-950 border border-[#1d1d20] rounded-xl p-2 text-zinc-200 mt-1 font-mono focus:border-[#3B82F6] focus:outline-none text-[10px]"
+                  />
+                </div>
+
+                <Button variant="primary" type="submit" className="rounded-xl w-full bg-[#3B82F6] hover:bg-blue-600 text-white py-2.5 font-bold mt-2">
+                  Add Bento Template
+                </Button>
+              </form>
+            </div>
+
+            {/* List templates */}
+            <div className="lg:col-span-2 flex flex-col gap-4">
+              <h2 className="text-xl font-bold tracking-tight flex items-center gap-2 text-white font-display">
+                <FolderSimple size={20} /> Templates Database ({templates.length})
+              </h2>
+              <div className="bg-[#111113] border border-[#1d1d20] rounded-3xl overflow-hidden shadow-lg">
+                <table className="w-full border-collapse text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-[#1d1d20] bg-black/40 font-mono uppercase tracking-widest text-zinc-500">
+                      <th className="p-4">Title</th>
+                      <th className="p-4">Category</th>
+                      <th className="p-4">Dimensions</th>
+                      <th className="p-4">Tier Status</th>
+                      <th className="p-4">Showcase</th>
+                      <th className="p-4">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {templates.map((tpl) => (
+                      <tr key={tpl.id} className="border-b border-[#1d1d20] hover:bg-zinc-900/30 transition-colors">
+                        <td className="p-4 font-semibold text-zinc-200">
+                          <div>{tpl.title}</div>
+                          <div className="text-[10px] text-zinc-500 font-mono mt-0.5">{tpl.id}</div>
+                        </td>
+                        <td className="p-4">
+                          <span className="bg-zinc-950 border border-[#1d1d20] py-0.5 px-2 rounded-full font-mono uppercase text-[9px] text-[#3B82F6] font-bold">
+                            {tpl.category || "display"}
+                          </span>
+                        </td>
+                        <td className="p-4 text-zinc-400 font-mono">
+                          {tpl.width}x{tpl.height} ({tpl.aspect_ratio || "16:9"})
+                        </td>
+                        <td className="p-4">
+                          {tpl.visibility_tier === "premium" ? (
+                            <span className="px-1.5 py-0.5 rounded bg-amber-500/10 border border-amber-500/20 text-amber-400 text-[9px] font-mono uppercase font-bold">
+                              Pro Plan
+                            </span>
+                          ) : (
+                            <span className="px-1.5 py-0.5 rounded bg-zinc-950 border border-[#1d1d20] text-zinc-500 text-[9px] font-mono uppercase">
+                              Free Tier
+                            </span>
+                          )}
+                        </td>
+                        <td className="p-4">
+                          <button
+                            onClick={() => handleToggleShowcase(tpl.id, tpl.showcase_on_landing)}
+                            className={`px-3 py-1.5 rounded-xl font-mono text-[9px] font-bold border transition-all ${
+                              tpl.showcase_on_landing
+                                ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
+                                : "bg-zinc-950 text-zinc-500 border-[#1d1d20]"
+                            }`}
+                          >
+                            {tpl.showcase_on_landing ? "Showcase ON" : "Showcase OFF"}
+                          </button>
+                        </td>
+                        <td className="p-4">
+                          <button
+                            onClick={() => handleDeleteTemplate(tpl.id)}
+                            className="p-2 bg-rose-500/10 hover:bg-rose-500 hover:text-white rounded-lg text-rose-500 transition-all cursor-pointer"
+                          >
+                            <Trash size={14} />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                    {templates.length === 0 && (
+                      <tr>
+                        <td colSpan={5} className="p-8 text-center text-zinc-500 font-mono">
+                          No templates present in database.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
