@@ -928,3 +928,289 @@ function MarketplaceInner() {
           <button
             disabled={currentPage >= totalPages}
             onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+            aria-label="Next page"
+            className="px-4 py-2 text-xs font-mono border border-[#1d1d20] bg-[#111113] hover:border-zinc-700 text-zinc-400 hover:text-white rounded-full transition-all disabled:opacity-30 disabled:cursor-not-allowed"
+          >
+            Next <span aria-hidden="true">&gt;</span>
+          </button>
+        </section>
+      )}
+
+      {/* Full Screen Animated Preview Modal */}
+      {selectedTpl && isFullScreenPreview && (
+        <div 
+          ref={modalRef} 
+          role="dialog" 
+          aria-modal="true" 
+          aria-label={`Full screen preview of ${selectedTpl.title}`}
+          className="fixed inset-0 w-full h-full flex items-center justify-center z-[80] bg-black"
+        >
+          <button
+            onClick={() => setIsFullScreenPreview(false)}
+            className="absolute top-8 right-8 w-12 h-12 rounded-full bg-zinc-900 border border-[#1d1d20] text-white hover:bg-zinc-800 flex items-center justify-center z-[90] cursor-pointer"
+            title="Exit Full Screen"
+            aria-label="Close preview"
+          >
+            <X size={20} aria-hidden="true" />
+          </button>
+
+          <div className="w-full h-full flex items-center justify-center p-12">
+            <div className="relative flex items-center justify-center w-full h-full">
+              <div style={{ aspectRatio: selectedTpl.aspectRatio.replace(':', '/'), maxHeight: "100%", maxWidth: "100%" }} className="w-full relative shadow-[0_0_50px_rgba(0,0,0,0.8)] rounded-3xl overflow-hidden">
+                <PixiPreviewCard 
+                  canvasJson={selectedTpl.canvasJson}
+                  width={selectedTpl.width}
+                  height={selectedTpl.height}
+                  title={selectedTpl.title}
+                  capResolution={false}
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Authentication Required Modal */}
+      {showAuthModal && (
+        <div className="fixed inset-0 w-full h-full flex items-center justify-center z-[90] p-6">
+          <div
+            onClick={() => setShowAuthModal(false)}
+            aria-hidden="true"
+            className="absolute inset-0 bg-black/80 backdrop-blur-md"
+          />
+
+          <div 
+            ref={modalRef} 
+            role="dialog" 
+            aria-modal="true" 
+            aria-labelledby="auth-modal-title" 
+            className="relative w-full max-w-md bg-[#0c0c0e] border border-[#1d1d20] rounded-[2rem] p-8 shadow-2xl z-10 text-center"
+          >
+            <button
+              onClick={() => setShowAuthModal(false)}
+              className="absolute top-6 right-6 w-8 h-8 rounded-full bg-zinc-900 border border-[#1d1d20] flex items-center justify-center text-zinc-400 hover:text-white"
+              aria-label="Close authentication modal"
+            >
+              <X size={14} aria-hidden="true" />
+            </button>
+
+            <div className="w-14 h-14 rounded-full bg-red-500/10 border border-red-500/20 text-red-400 flex items-center justify-center mx-auto mb-6 text-xl">
+              🔒
+            </div>
+
+            <h3 id="auth-modal-title" className="text-xl font-bold tracking-tight text-white font-display mb-2">
+              Authentication Required
+            </h3>
+            <p className="text-xs text-zinc-400 mb-6 leading-relaxed">
+              Please create an account or sign in to launch your custom sandbox workspace.
+            </p>
+
+            <div className="flex flex-col gap-3">
+              <Button
+                variant="primary"
+                onClick={async () => {
+                  setShowAuthModal(false);
+                  try {
+                    if (typeof window !== "undefined") {
+                      sessionStorage.setItem("imagerush_auth_return_to", "/marketplace");
+                    }
+                    await signInWithGoogle();
+                  } catch (err: any) {
+                    alert(err?.message || "Google sign-in failed. Please try again.");
+                  }
+                }}
+                className="w-full gap-2.5 justify-center py-3 rounded-xl font-semibold text-xs text-white"
+              >
+                <GoogleLogo size={14} weight="bold" />
+                <span>Continue with Google</span>
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setShowAuthModal(false);
+                  openOnboarding();
+                }}
+                className="w-full justify-center py-3 rounded-xl text-xs bg-zinc-900 border border-[#1d1d20] text-zinc-350 hover:text-white"
+              >
+                Create Email Account Wizard
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Billing Upgrade Modal */}
+      {showUpgradeModal && (
+        <div className="fixed inset-0 w-full h-full flex items-center justify-center z-[90] p-6">
+          <div
+            onClick={() => setShowUpgradeModal(false)}
+            aria-hidden="true"
+            className="absolute inset-0 bg-black/85 backdrop-blur-md"
+          />
+
+          <div 
+            ref={modalRef} 
+            role="dialog" 
+            aria-modal="true" 
+            aria-labelledby="upgrade-modal-title" 
+            className="relative w-full max-w-lg bg-[#0c0c0e] border border-[#3b82f6]/40 rounded-[2.5rem] p-8 shadow-neon z-10 overflow-hidden text-[#f5f5f5]"
+          >
+            <div className="absolute top-0 right-0 px-5 py-1.5 bg-[#3b82f6] text-white rounded-bl-2xl text-[8px] font-mono tracking-widest uppercase">
+              Premium Upgrade
+            </div>
+
+            <button
+              onClick={() => setShowUpgradeModal(false)}
+              className="absolute top-6 right-6 w-8 h-8 rounded-full bg-zinc-900 border border-[#1d1d20] flex items-center justify-center text-zinc-400 hover:text-white"
+              aria-label="Close upgrade modal"
+            >
+              <X size={14} aria-hidden="true" />
+            </button>
+
+            <div className="w-14 h-14 rounded-full bg-[#3B82F6]/10 border border-[#3B82F6]/20 text-[#3B82F6] flex items-center justify-center mx-auto mb-4 text-xl">
+              ⭐️
+            </div>
+
+            <h3 id="upgrade-modal-title" className="text-2xl font-black text-center tracking-tight text-white font-display mb-1">
+              Unlock Professional Studio
+            </h3>
+            <p className="text-xs text-zinc-400 text-center mb-6 max-w-xs mx-auto">
+              Choose your tier and enter simulated card details to upgrade.
+            </p>
+
+            <form onSubmit={handleUpgradeSubmit} className="flex flex-col gap-4">
+              {/* Tier Toggle */}
+              <div className="grid grid-cols-2 gap-3 p-1 bg-[#111113] border border-[#1d1d20] rounded-xl">
+                <button
+                  type="button"
+                  onClick={() => setSelectedTier("pro")}
+                  className={`py-2 px-3 rounded-lg text-xs font-bold transition-all ${
+                    selectedTier === "pro"
+                      ? "bg-[#3b82f6] text-white"
+                      : "text-zinc-400 hover:text-zinc-200"
+                  }`}
+                >
+                  Pro ($1/mo)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedTier("ultra")}
+                  className={`py-2 px-3 rounded-lg text-xs font-bold transition-all ${
+                    selectedTier === "ultra"
+                      ? "bg-[#3b82f6] text-white"
+                      : "text-zinc-400 hover:text-zinc-200"
+                  }`}
+                >
+                  Ultra ($3/mo)
+                </button>
+              </div>
+
+              {/* Tier Benefits */}
+              <div className="bg-[#111113] border border-[#1d1d20] rounded-xl p-3.5 text-xs text-zinc-400">
+                {selectedTier === "pro" ? (
+                  <div className="flex flex-col gap-1.5">
+                    <span className="font-bold text-white block">Pro Tier Perks:</span>
+                    <span>• 125 CR daily allowance refills</span>
+                    <span>• Access all premium template presets</span>
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-1.5">
+                    <span className="font-bold text-white block">Ultra Tier Perks:</span>
+                    <span>• 400 CR daily allowance refills</span>
+                    <span>• Access all premium template presets + priority rendering</span>
+                  </div>
+                )}
+              </div>
+
+              {/* Card Inputs */}
+              <div className="flex flex-col gap-3">
+                <div className="flex flex-col gap-1">
+                  <label htmlFor="card-holder" className="text-[10px] font-mono text-zinc-500 uppercase">Cardholder Name</label>
+                  <input
+                    id="card-holder"
+                    type="text"
+                    required
+                    placeholder="Jane Doe"
+                    value={cardHolder}
+                    onChange={(e) => setCardHolder(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl text-xs bg-[#111113] border border-[#1d1d20] text-white focus:border-[#3B82F6] focus:outline-none placeholder-zinc-600"
+                  />
+                </div>
+                <div className="flex flex-col gap-1">
+                  <label htmlFor="card-number" className="text-[10px] font-mono text-zinc-500 uppercase">Card Number</label>
+                  <input
+                    id="card-number"
+                    type="text"
+                    required
+                    placeholder="4242 4242 4242 4242"
+                    value={cardNumber}
+                    onChange={(e) => setCardNumber(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl text-xs bg-[#111113] border border-[#1d1d20] text-white focus:border-[#3B82F6] focus:outline-none placeholder-zinc-600"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="flex flex-col gap-1">
+                    <label htmlFor="card-expiry" className="text-[10px] font-mono text-zinc-500 uppercase">Expiry Date</label>
+                    <input
+                      id="card-expiry"
+                      type="text"
+                      required
+                      placeholder="MM/YY"
+                      value={cardExpiry}
+                      onChange={(e) => setCardExpiry(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl text-xs bg-[#111113] border border-[#1d1d20] text-white focus:border-[#3B82F6] focus:outline-none placeholder-zinc-600"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <label htmlFor="card-cvc" className="text-[10px] font-mono text-zinc-500 uppercase">CVC</label>
+                    <input
+                      id="card-cvc"
+                      type="text"
+                      required
+                      placeholder="123"
+                      value={cvc}
+                      onChange={(e) => setCvc(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl text-xs bg-[#111113] border border-[#1d1d20] text-white focus:border-[#3B82F6] focus:outline-none placeholder-zinc-600"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {billingError && (
+                <div className="text-xs text-red-400 font-mono mt-1">
+                  ⚠️ {billingError}
+                </div>
+              )}
+
+              <div className="flex flex-col gap-2 mt-2">
+                <Button
+                  type="submit"
+                  disabled={billingLoading}
+                  className="w-full justify-center py-3 rounded-xl font-bold text-xs text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 disabled:opacity-50"
+                >
+                  {billingLoading ? "Processing payment..." : `Upgrade to ${selectedTier === "pro" ? "Pro ($1/mo)" : "Ultra ($3/mo)"}`}
+                </Button>
+                <button
+                  type="button"
+                  onClick={() => setShowUpgradeModal(false)}
+                  className="w-full text-xs text-zinc-500 hover:text-zinc-400 font-semibold py-1.5"
+                >
+                  Cancel and return
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+    </div>
+  );
+}
+
+export default function MarketplacePage() {
+  return (
+    <MarketingProvider>
+      <MarketplaceInner />
+    </MarketingProvider>
+  );
+}
