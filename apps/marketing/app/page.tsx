@@ -647,3 +647,293 @@ export default function MarketingPage() {
                   </p>
                 </div>
               </Card>
+
+            </div>
+          </div>
+        </section>
+
+        {/* Showcase Marquee Section */}
+        <section id="templates" className="w-full py-32 bg-[#09090b]">
+          <div className="w-full flex flex-col gap-16">
+            <div className="max-w-6xl mx-auto px-6 md:px-12 w-full">
+              <span className="text-xs font-mono uppercase tracking-[0.2em] text-zinc-500">Showcase Reel</span>
+              <h2 className="text-4xl md:text-5xl font-black tracking-tight text-white mt-2 font-display">
+                Trending designs, moving live.
+              </h2>
+            </div>
+
+            {/* Sideways Infinite Marquee Reel */}
+            <div className="w-full overflow-hidden relative border-y border-zinc-800 py-10 bg-[#0c0c0e]">
+              <div className="flex gap-6 animate-marquee w-max select-none">
+                {marqueeItems.map((tpl, idx) => {
+                  const aspect = tpl.aspectRatio || (tpl.width && tpl.height ? `${tpl.width}/${tpl.height}` : "16/9");
+                  return (
+                    <div 
+                      key={`${tpl.id}-${idx}`} 
+                      className="w-80 h-48 bg-zinc-900 border border-zinc-800 rounded-2xl flex-shrink-0 relative overflow-hidden group hover:border-[#3B82F6] transition-all flex items-center justify-center p-4"
+                    >
+                      <div className="relative shadow-md" style={{ aspectRatio: aspect, maxWidth: "100%", maxHeight: "100%" }}>
+                        <PixiPreviewCard 
+                          canvasJson={tpl.canvas_json} 
+                          width={tpl.width} 
+                          height={tpl.height} 
+                        />
+                      </div>
+                      <div className="absolute bottom-4 left-4 px-3 py-1 bg-black/75 backdrop-blur-md rounded-xl text-[10px] font-mono font-bold text-white border border-white/5 pointer-events-none uppercase">
+                        {tpl.category || tpl.title}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Neon Glowing Explore Marketplace Button */}
+            <div className="flex justify-center">
+              <a
+                href="/marketplace"
+                className="px-8 py-4 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-2xl transition-all shadow-neon-glow hover:shadow-neon-glow shadow-md text-xs font-mono tracking-widest uppercase cursor-pointer flex items-center gap-2"
+              >
+                <span>Explore Template Marketplace</span>
+                <ArrowRight size={14} />
+              </a>
+            </div>
+          </div>
+        </section>
+
+        {/* Pricing Cards Section */}
+        <PricingSection />
+
+        {/* Footer */}
+        <footer className="w-full py-16 px-6 md:px-12 border-t border-zinc-800 text-center text-xs text-zinc-500 bg-[#111113]">
+          <p>© 2026 ImageRush Inc. Designed under Awwwards-tier visual specifications.</p>
+        </footer>
+      </div>
+    </MarketingProvider>
+  );
+}
+
+
+function PricingSection() {
+  const { user } = useMarketing();
+  const [showUpgradeModal, setShowUpgradeModal] = useState(false);
+  const [selectedTier, setSelectedTier] = useState("pro");
+  const [cardHolder, setCardHolder] = useState("");
+  const [cardNumber, setCardNumber] = useState("");
+  const [cardExpiry, setCardExpiry] = useState("");
+  const [cvc, setCvc] = useState("");
+  const [billingLoading, setBillingLoading] = useState(false);
+  const [billingError, setBillingError] = useState<string | null>(null);
+
+  const handleUpgradeSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBillingLoading(true);
+    setBillingError(null);
+
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        setBillingError("You must be logged in to upgrade.");
+        setBillingLoading(false);
+        return;
+      }
+
+      const apiBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8787/api/v1";
+      const response = await fetch(`${apiBase}/billing/mock-pay`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${session.access_token}`
+        },
+        body: JSON.stringify({
+          tier: selectedTier,
+          cardDetails: { cardNumber, cvc }
+        })
+      });
+
+      const result = await response.json();
+      if (!response.ok || !result.success) {
+        setBillingError(result.error?.message || result.error || result.message || "Failed to process payment upgrade.");
+      } else {
+        setShowUpgradeModal(false);
+        alert(`Successfully upgraded to ${selectedTier.toUpperCase()} tier!`);
+        window.location.reload();
+      }
+    } catch (err: any) {
+      setBillingError(err.message || "An unexpected error occurred during upgrade.");
+    } finally {
+      setBillingLoading(false);
+    }
+  };
+
+  const onUpgradeClick = (tier: string) => {
+    if (user) {
+      setSelectedTier(tier);
+      setShowUpgradeModal(true);
+    } else {
+      // If not logged in, trigger default onboarding
+      // The OnboardingButton handles this automatically, but we are replacing it
+      // actually, we can just let them click OnboardingButton. But OnboardingButton intercepts onClick?
+      // No, OnboardingButton doesn't accept onClick in its props type directly without triggering its own logic.
+      // So if user is NOT logged in, we should render OnboardingButton. If logged in, render a normal Button.
+    }
+  };
+
+  return (
+    <>
+      <section id="pricing" className="w-full py-32 px-6 md:px-12 bg-[#09090b] border-t border-zinc-800">
+        <div className="max-w-6xl mx-auto flex flex-col gap-16">
+          <div className="max-w-xl mx-auto text-center">
+            <span className="text-xs font-mono uppercase tracking-[0.2em] text-zinc-500">Pricing Plans</span>
+            <h2 className="text-4xl md:text-5xl font-black tracking-tight text-white mt-2 font-display">
+              Calibrated values.
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-5xl mx-auto w-full">
+            
+            {/* Starter tier */}
+            <Card hoverGlow className="p-8 flex flex-col justify-between bg-[#111113] border-zinc-800 rounded-[2rem] min-h-[400px]">
+              <div>
+                <span className="text-[10px] font-mono text-zinc-500 uppercase tracking-widest">Free Plan</span>
+                <h3 className="text-3xl font-black mt-2 text-white">$0</h3>
+                <p className="text-sm text-zinc-400 mt-2">Basic design workspace with daily allowance refills.</p>
+                
+                <ul className="text-xs text-zinc-400 flex flex-col gap-3 mt-8">
+                  <li className="flex items-center gap-2">✓ 50 CR daily allowances</li>
+                  <li className="flex items-center gap-2">✓ Access to standard templates</li>
+                  <li className="flex items-center gap-2">✓ High performance local editor</li>
+                </ul>
+              </div>
+              <OnboardingButton variant="secondary" className="w-full rounded-xl mt-8">
+                Get Started
+              </OnboardingButton>
+            </Card>
+
+            {/* Pro tier */}
+            <Card hoverGlow className="p-8 flex flex-col justify-between bg-[#111113] border-indigo-500 rounded-[2rem] min-h-[420px] scale-105 shadow-diffuse-xl relative overflow-hidden">
+              <div className="absolute top-0 right-0 px-4 py-1.5 bg-indigo-600 text-white rounded-bl-xl text-[9px] font-mono tracking-widest uppercase">
+                POPULAR
+              </div>
+              <div>
+                <span className="text-[10px] font-mono text-zinc-500 uppercase tracking-widest">Professional Pro</span>
+                <h3 className="text-3xl font-black mt-2 text-white">$1</h3>
+                <p className="text-sm text-zinc-400 mt-2">Perfect for heavy design customization & layouts.</p>
+                
+                <ul className="text-xs text-zinc-400 flex flex-col gap-3 mt-8">
+                  <li className="flex items-center gap-2 text-zinc-200">✓ 125 CR daily allowance refills</li>
+                  <li className="flex items-center gap-2 text-zinc-200">✓ Unlock all premium template presets</li>
+                  <li className="flex items-center gap-2 text-zinc-200">✓ Session upload tools & macros</li>
+                </ul>
+              </div>
+              {user ? (
+                <button onClick={() => onUpgradeClick('pro')} className="w-full rounded-xl mt-8 py-3 px-4 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-bold text-xs shadow-neon-glow hover:shadow-none transition-all">
+                  Upgrade to Pro
+                </button>
+              ) : (
+                <OnboardingButton variant="neon" className="w-full rounded-xl mt-8">
+                  Enter Studio
+                </OnboardingButton>
+              )}
+            </Card>
+
+            {/* Ultra tier */}
+            <Card hoverGlow className="p-8 flex flex-col justify-between bg-[#111113] border-zinc-800 rounded-[2rem] min-h-[400px]">
+              <div>
+                <span className="text-[10px] font-mono text-zinc-500 uppercase tracking-widest">Ultra Power</span>
+                <h3 className="text-3xl font-black mt-2 text-white">$3</h3>
+                <p className="text-sm text-zinc-400 mt-2">Maximum daily allowances for power creators.</p>
+                
+                <ul className="text-xs text-zinc-400 flex flex-col gap-3 mt-8">
+                  <li className="flex items-center gap-2">✓ 400 CR daily allowance refills</li>
+                  <li className="flex items-center gap-2">✓ Full sandbox access to premium materials</li>
+                  <li className="flex items-center gap-2">✓ Priority rendering support</li>
+                </ul>
+              </div>
+              {user ? (
+                <button onClick={() => onUpgradeClick('ultra')} className="w-full rounded-xl mt-8 py-3 px-4 bg-zinc-800 text-white font-bold text-xs hover:bg-zinc-700 transition-all">
+                  Upgrade to Ultra
+                </button>
+              ) : (
+                <OnboardingButton variant="secondary" className="w-full rounded-xl mt-8">
+                  Get Started
+                </OnboardingButton>
+              )}
+            </Card>
+
+          </div>
+        </div>
+      </section>
+
+      {/* Billing Upgrade Modal */}
+      {showUpgradeModal && (
+        <div className="fixed inset-0 w-full h-full flex items-center justify-center z-[90] p-6">
+          <div onClick={() => setShowUpgradeModal(false)} className="absolute inset-0 bg-black/85 backdrop-blur-md" />
+          <div className="relative w-full max-w-lg bg-[#0c0c0e] border border-[#3b82f6]/40 rounded-[2.5rem] p-8 shadow-neon z-10 overflow-hidden text-[#f5f5f5]">
+            <div className="absolute top-0 right-0 px-5 py-1.5 bg-[#3b82f6] text-white rounded-bl-2xl text-[8px] font-mono tracking-widest uppercase">
+              Premium Upgrade
+            </div>
+            <button onClick={() => setShowUpgradeModal(false)} className="absolute top-6 right-6 w-8 h-8 rounded-full bg-zinc-900 border border-[#1d1d20] flex items-center justify-center text-zinc-400 hover:text-white">
+              <X size={14} />
+            </button>
+            <div className="w-14 h-14 rounded-full bg-[#3B82F6]/10 border border-[#3B82F6]/20 text-[#3B82F6] flex items-center justify-center mx-auto mb-4 text-xl">
+              ⭐️
+            </div>
+            <h3 className="text-2xl font-black text-center tracking-tight text-white font-display mb-1">
+              Unlock Professional Studio
+            </h3>
+            <p className="text-xs text-zinc-400 text-center mb-6 max-w-xs mx-auto">
+              Choose your tier and enter simulated card details to upgrade.
+            </p>
+            <form onSubmit={handleUpgradeSubmit} className="flex flex-col gap-4">
+              <div className="grid grid-cols-2 gap-3 p-1 bg-[#111113] border border-[#1d1d20] rounded-xl">
+                <button type="button" onClick={() => setSelectedTier("pro")} className={`py-2 px-3 rounded-lg text-xs font-bold transition-all ${selectedTier === "pro" ? "bg-[#3b82f6] text-white" : "text-zinc-400 hover:text-zinc-200"}`}>
+                  Pro ($1/mo)
+                </button>
+                <button type="button" onClick={() => setSelectedTier("ultra")} className={`py-2 px-3 rounded-lg text-xs font-bold transition-all ${selectedTier === "ultra" ? "bg-[#3b82f6] text-white" : "text-zinc-400 hover:text-zinc-200"}`}>
+                  Ultra ($3/mo)
+                </button>
+              </div>
+              <div className="bg-[#111113] border border-[#1d1d20] rounded-xl p-3.5 text-xs text-zinc-400">
+                {selectedTier === "pro" ? (
+                  <div className="flex flex-col gap-1.5"><span className="font-bold text-white block">Pro Tier Perks:</span><span>• 125 CR daily allowance refills</span><span>• Access all premium template presets</span></div>
+                ) : (
+                  <div className="flex flex-col gap-1.5"><span className="font-bold text-white block">Ultra Tier Perks:</span><span>• 400 CR daily allowance refills</span><span>• Access all premium template presets + priority rendering</span></div>
+                )}
+              </div>
+              <div className="flex flex-col gap-3">
+                <div className="flex flex-col gap-1">
+                  <label htmlFor="card-holder" className="text-[10px] font-mono text-zinc-500 uppercase">Cardholder Name</label>
+                  <input id="card-holder" type="text" required placeholder="Jane Doe" value={cardHolder} onChange={(e) => setCardHolder(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl text-xs bg-[#111113] border border-[#1d1d20] text-white focus:border-[#3B82F6] focus:outline-none placeholder-zinc-600" />
+                </div>
+                <div className="flex flex-col gap-1">
+                  <label htmlFor="card-number" className="text-[10px] font-mono text-zinc-500 uppercase">Card Number</label>
+                  <input id="card-number" type="text" required placeholder="4242 4242 4242 4242" value={cardNumber} onChange={(e) => setCardNumber(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl text-xs bg-[#111113] border border-[#1d1d20] text-white focus:border-[#3B82F6] focus:outline-none placeholder-zinc-600" />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="flex flex-col gap-1">
+                    <label htmlFor="card-expiry" className="text-[10px] font-mono text-zinc-500 uppercase">Expiry Date</label>
+                    <input id="card-expiry" type="text" required placeholder="MM/YY" value={cardExpiry} onChange={(e) => setCardExpiry(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl text-xs bg-[#111113] border border-[#1d1d20] text-white focus:border-[#3B82F6] focus:outline-none placeholder-zinc-600" />
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <label htmlFor="card-cvc" className="text-[10px] font-mono text-zinc-500 uppercase">CVC</label>
+                    <input id="card-cvc" type="text" required placeholder="123" value={cvc} onChange={(e) => setCvc(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl text-xs bg-[#111113] border border-[#1d1d20] text-white focus:border-[#3B82F6] focus:outline-none placeholder-zinc-600" />
+                  </div>
+                </div>
+              </div>
+              {billingError && <div className="text-xs text-red-400 font-mono mt-1">⚠️ {billingError}</div>}
+              <div className="flex flex-col gap-2 mt-2">
+                <Button type="submit" disabled={billingLoading} className="w-full justify-center py-3 rounded-xl font-bold text-xs text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 disabled:opacity-50">
+                  {billingLoading ? "Processing payment..." : `Upgrade to ${selectedTier === "pro" ? "Pro ($1/mo)" : "Ultra ($3/mo)"}`}
+                </Button>
+                <button type="button" onClick={() => setShowUpgradeModal(false)} className="w-full text-xs text-zinc-500 hover:text-zinc-400 font-semibold py-1.5">
+                  Cancel and return
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
