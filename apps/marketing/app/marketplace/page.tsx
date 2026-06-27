@@ -648,3 +648,283 @@ function MarketplaceInner() {
       }
 
       const apiBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8787/api/v1";
+      const response = await fetch(`${apiBase}/billing/mock-pay`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${session.access_token}`
+        },
+        body: JSON.stringify({
+          tier: selectedTier,
+          cardDetails: {
+            cardNumber,
+            cvc
+          }
+        })
+      });
+
+      const result = await response.json();
+      if (!response.ok || !result.success) {
+        setBillingError(result.error?.message || result.error || result.message || "Failed to process payment upgrade.");
+      } else {
+        setShowUpgradeModal(false);
+        showToast(`Successfully upgraded to ${selectedTier.toUpperCase()} tier!`);
+        setTimeout(() => {
+          window.location.reload();
+        }, 1500);
+      }
+    } catch (err: any) {
+      setBillingError(err.message || "An unexpected error occurred during upgrade.");
+    } finally {
+      setBillingLoading(false);
+    }
+  };
+
+  // Helper to construct blank template fallback cards
+  const getBlankTemplate = (category: string): TemplateItem => {
+    const config = CATEGORY_CONFIG[category] || { width: 1920, height: 1080, aspectRatio: "16:9" };
+    return {
+      id: `blank-${category.toLowerCase().replace(/\s+/g, "-")}`,
+      title: `Blank ${category}`,
+      description: `Start a blank canvas for ${category} with exactly ${config.width}x${config.height} dimensions.`,
+      category: category,
+      aspectRatio: config.aspectRatio,
+      sizeDesc: `${config.width} x ${config.height}`,
+      className: "md:col-span-1 md:row-span-1",
+      previewBg: "bg-zinc-950",
+      isPremium: false,
+      width: config.width,
+      height: config.height,
+      canvasJson: {
+        layers: [
+          {
+            id: "blank-text",
+            type: "text",
+            x: Math.floor(config.width * 0.1),
+            y: Math.floor(config.height * 0.45),
+            width: Math.floor(config.width * 0.8),
+            height: Math.floor(config.height * 0.1),
+            rotation: 0,
+            opacity: 1,
+            visible: true,
+            properties: {
+              textContent: `BLANK ${category.toUpperCase()}`,
+              fontColor: "#a1a1aa",
+              textFont: "Outfit",
+              fontSize: Math.floor(config.height * 0.08)
+            }
+          }
+        ],
+        background: {
+          type: "solid",
+          color: "#18181b"
+        }
+      },
+      settings: { roughness: 0.1, metalness: 0.1, opacity: 1.0, ior: 1.0 }
+    };
+  };
+
+  // Filter templates by category and search query
+  const filteredTemplates = templates.filter((tpl) => {
+    const matchesCategory = activeCategory === "all" || tpl.category.toLowerCase() === activeCategory.toLowerCase();
+    const matchesSearch = 
+      tpl.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      tpl.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      tpl.category.toLowerCase().includes(searchQuery.toLowerCase());
+    return matchesCategory && matchesSearch;
+  });
+
+  // Decide if we display templates or blank fallback card
+  const displayTemplates = filteredTemplates.length === 0 && activeCategory !== "all"
+    ? [getBlankTemplate(activeCategory)]
+    : filteredTemplates;
+
+  // Pagination calculations
+  const totalPages = Math.ceil(displayTemplates.length / ITEMS_PER_PAGE);
+  const paginatedTemplates = displayTemplates.slice(
+    (currentPage - 1) * ITEMS_PER_PAGE,
+    currentPage * ITEMS_PER_PAGE
+  );
+
+  return (
+    <div className="w-full min-h-[100dvh] bg-bone dark:bg-[#09090b] text-neutral-primary dark:text-[#f5f5f5] transition-colors duration-500 pb-24 pt-32 px-6 md:px-12 relative">
+      
+      {/* Toast Alert */}
+      {toastMessage && (
+        <div className="fixed bottom-6 right-6 px-5 py-3 rounded-xl bg-cyan-900 border border-cyan-400 text-cyan-100 text-xs font-mono shadow-neon z-[100] animate-bounce">
+          {toastMessage}
+        </div>
+      )}
+
+      {/* Page Header */}
+      <header className="max-w-6xl mx-auto flex flex-col gap-4 mb-12">
+        <div>
+          <span className="text-xs font-mono uppercase tracking-[0.2em] text-[#3B82F6] font-semibold">Templates Marketplace</span>
+          <h1 className="text-4xl md:text-6xl font-black tracking-tight mt-1 font-display text-white">
+            Template Marketplace.
+          </h1>
+        </div>
+        <p className="text-base md:text-lg text-zinc-400 max-w-2xl">
+          Explore ready-to-render layouts and custom social dimensions. Click Full Screen Preview or Launch directly in Workspace.
+        </p>
+      </header>
+
+      {/* Search Input Bar */}
+      <section className="max-w-6xl mx-auto mb-8">
+        <div className="relative w-full max-w-lg">
+          <label htmlFor="marketplace-search-input" className="sr-only">Search templates</label>
+          <input
+            id="marketplace-search-input"
+            type="text"
+            placeholder="Search templates..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full px-5 py-3 pl-12 rounded-2xl text-xs bg-[#111113] border border-[#1d1d20] focus:border-[#3B82F6] focus:outline-none text-zinc-100 placeholder-zinc-500 font-mono transition-all"
+          />
+          <div className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-400 text-sm">
+            🔎
+          </div>
+          {searchQuery && (
+            <button
+              onClick={() => setSearchQuery("")}
+              className="absolute right-4 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-white"
+            >
+              <X size={14} />
+            </button>
+          )}
+        </div>
+      </section>
+
+      {/* Categories Filter Bar */}
+      <section className="max-w-6xl mx-auto mb-10 flex items-center gap-2.5 overflow-x-auto pb-3 scrollbar-thin scrollbar-thumb-zinc-800 max-w-full">
+        {CATEGORIES.map((cat) => (
+          <button
+            key={cat.id}
+            aria-pressed={activeCategory === cat.id}
+            onClick={() => {
+              setActiveCategory(cat.id);
+              if (typeof window !== "undefined") {
+                const url = new URL(window.location.href);
+                if (cat.id === "all") {
+                  url.searchParams.delete("category");
+                } else {
+                  url.searchParams.set("category", cat.id);
+                }
+                window.history.pushState({}, "", url.toString());
+              }
+            }}
+            className={`flex-shrink-0 flex items-center gap-2 px-4 py-2 rounded-full text-xs font-mono border transition-all focus-visible:ring-2 focus-visible:ring-[#3B82F6] focus-visible:outline-none ${
+              activeCategory === cat.id
+                ? "bg-[#3B82F6] text-white border-transparent shadow-md"
+                : "bg-[#111113] border-[#1d1d20] text-zinc-400 hover:border-zinc-700 hover:text-zinc-200"
+            }`}
+          >
+            <span>{cat.label}</span>
+          </button>
+        ))}
+      </section>
+
+      {/* Bento Grid */}
+      <main className="max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-6">
+        {loading ? (
+          <div className="col-span-full py-24 flex flex-col items-center justify-center gap-4 text-zinc-500">
+            <div className="w-10 h-10 border-4 border-t-[#3B82F6] border-zinc-800 rounded-full animate-spin" />
+            <span className="font-mono text-xs uppercase tracking-widest">Loading templates...</span>
+          </div>
+        ) : paginatedTemplates.length === 0 ? (
+          <div className="col-span-full py-24 text-center border border-dashed border-zinc-800 rounded-3xl bg-[#111113]/30">
+            <p className="font-mono text-sm text-zinc-500">No templates found matching your query.</p>
+          </div>
+        ) : paginatedTemplates.map((tpl) => (
+          <div
+            key={tpl.id}
+            className={`group flex flex-col justify-between border border-[#1d1d20] rounded-[2.5rem] bg-[#111113] p-8 min-h-[360px] transition-all duration-350 hover:border-zinc-700 hover:shadow-diffuse-lg hover:-translate-y-[2px] ${tpl.className}`}
+          >
+            <div className="flex justify-between items-start gap-4">
+              <div className="flex flex-col">
+                <div className="flex items-center gap-2">
+                  <span className="text-[9px] font-mono tracking-widest text-[#3B82F6] uppercase">{tpl.category}</span>
+                  {tpl.isPremium && (
+                    <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 text-[8px] font-mono uppercase border border-amber-500/20">
+                      Pro
+                    </span>
+                  )}
+                </div>
+                <h3 className="text-2xl font-bold tracking-tight text-white mt-1.5 font-display">
+                  {tpl.title}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => openFullScreenPreview(tpl)}
+                aria-label={`Preview template ${tpl.title}`}
+                className="w-8 h-8 rounded-full border border-[#1d1d20] bg-zinc-900/50 flex items-center justify-center text-zinc-400 hover:text-[#3B82F6] hover:border-[#3B82F6]/50 focus-visible:ring-2 focus-visible:ring-[#3B82F6] focus-visible:outline-none transition-colors"
+              >
+                <Eye size={14} aria-hidden="true" />
+              </button>
+            </div>
+
+            {/* strictly text + bg only PixiJS canvas preview container */}
+            <div 
+              className="w-full mt-4 overflow-hidden rounded-2xl relative flex items-center justify-center bg-zinc-900/50 p-2" 
+              style={{ aspectRatio: tpl.aspectRatio.replace(':', '/') }}
+            >
+              <div className="relative w-full h-full shadow-md">
+                <PixiPreviewCard 
+                  canvasJson={tpl.canvasJson}
+                  width={tpl.width}
+                  height={tpl.height}
+                  title={tpl.title}
+                />
+              </div>
+            </div>
+
+            {/* Action Buttons for marketplace card */}
+            <div className="flex flex-col gap-2 mt-4 pt-4 border-t border-[#1d1d20]">
+              <div className="flex justify-between items-center mb-1">
+                <span className="text-zinc-500 font-mono text-[9px]">{tpl.aspectRatio} Aspect</span>
+                <span className="text-zinc-500 font-mono text-[9px]">{tpl.sizeDesc}</span>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setSelectedTpl(tpl);
+                    setIsFullScreenPreview(true);
+                  }}
+                  className="px-2.5 py-2 bg-zinc-900 hover:bg-zinc-800 border border-[#1d1d20] hover:border-zinc-700 text-zinc-300 hover:text-white rounded-xl text-[10px] font-mono font-bold transition-all text-center"
+                >
+                  Full Screen Preview
+                </button>
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleLaunchWorkspace(tpl);
+                  }}
+                  className="px-2.5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-[10px] font-mono font-bold transition-all text-center shadow-md shadow-indigo-650/10"
+                >
+                  Launch Workspace
+                </button>
+              </div>
+            </div>
+          </div>
+        ))}
+      </main>
+
+      {/* Pagination Controls */}
+      {!loading && totalPages > 1 && (
+        <section className="max-w-6xl mx-auto flex items-center justify-center gap-4 mt-10">
+          <button
+            disabled={currentPage === 1}
+            onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+            aria-label="Previous page"
+            className="px-4 py-2 text-xs font-mono border border-[#1d1d20] bg-[#111113] hover:border-zinc-700 text-zinc-400 hover:text-white rounded-full transition-all disabled:opacity-30 disabled:cursor-not-allowed"
+          >
+            <span aria-hidden="true">&lt;</span> Previous
+          </button>
+          <span className="text-xs font-mono text-zinc-400">
+            Page {currentPage} of {totalPages}
+          </span>
+          <button
+            disabled={currentPage >= totalPages}
+            onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
