@@ -318,3 +318,333 @@ const PixiPreviewCard = ({ canvasJson, width, height, title: _title, capResoluti
 
           container.addChild(text);
           app.stage.addChild(container);
+
+          const elementFilters: any[] = [];
+          const animation = props.textAnimation || "none";
+
+          if (effect !== "none" && effect !== "3d_extrude") {
+            let filter;
+            if (effect === "cinematic_glow") filter = new CinematicGlowFilter();
+            if (filter) {
+              filter.uniforms.uSpeed = props.animationConfig?.speed ?? 1.0;
+              filter.uniforms.uTime = 0;
+              elementFilters.push(filter);
+            }
+          }
+
+          if (animation !== "none") {
+            let filter;
+            if (animation === "vortex_cinematic_sequence") filter = new VortexSequenceFilter();
+            if (filter) {
+              filter.uniforms.uSpeed = props.animationConfig?.speed ?? 1.0;
+              filter.uniforms.uTime = 0;
+              if (props.animationConfig?.scenes) {
+                filter.uniforms.uTrailsEnabled = props.animationConfig.scenes.trails?.enabled ?? true;
+                filter.uniforms.uTrailsDuration = props.animationConfig.scenes.trails?.duration ?? 1.0;
+                filter.uniforms.uShatterEnabled = props.animationConfig.scenes.shatter?.enabled ?? true;
+                filter.uniforms.uShatterDuration = props.animationConfig.scenes.shatter?.duration ?? 1.0;
+                filter.uniforms.uVortexEnabled = props.animationConfig.scenes.vortex?.enabled ?? true;
+                filter.uniforms.uVortexDuration = props.animationConfig.scenes.vortex?.duration ?? 0.5;
+                filter.uniforms.uRevealEnabled = props.animationConfig.scenes.reveal?.enabled ?? true;
+                filter.uniforms.uRevealDuration = props.animationConfig.scenes.reveal?.duration ?? 0.5;
+              }
+              elementFilters.push(filter);
+            }
+          }
+
+          if (elementFilters.length > 0) {
+            container.filters = elementFilters;
+          }
+        } else if (layer.type === "shape") {
+          const graphics = new PIXI.Graphics();
+          const fill = layer.properties?.fill ? parseInt(layer.properties.fill.replace("#", "0x")) : 0xffffff;
+          graphics.beginFill(fill, layer.opacity);
+          if (layer.properties?.shape === "circle") {
+            graphics.drawCircle(layer.width / 2, layer.height / 2, Math.min(layer.width, layer.height) / 2);
+          } else {
+            graphics.drawRect(0, 0, layer.width, layer.height);
+          }
+          graphics.endFill();
+          graphics.pivot.set(layer.width / 2, layer.height / 2);
+          graphics.x = layer.x + (layer.width / 2);
+          graphics.y = layer.y + (layer.height / 2);
+          graphics.rotation = (layer.rotation * Math.PI) / 180;
+          app.stage.addChild(graphics);
+        }
+      }
+
+      // Ticker to update filter time - recurse into containers
+      let timeAccumulator = 0;
+      const updateFilters = (displayObject: any) => {
+        if (displayObject.filters) {
+          displayObject.filters.forEach((filter: any) => {
+            if (filter.uniforms && "uTime" in filter.uniforms) {
+              filter.uniforms.uTime = timeAccumulator;
+            }
+          });
+        }
+        if (displayObject.children) {
+          displayObject.children.forEach(updateFilters);
+        }
+      };
+      app.ticker.add((delta: number) => {
+        timeAccumulator += delta / 60.0;
+        updateFilters(app.stage);
+      });
+
+      // Observer to pause and start loops safely
+      observer = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              app.start();
+            } else {
+              app.stop();
+            }
+          });
+        },
+        { threshold: 0.0 }
+      );
+      
+      if (containerRef.current) {
+        observer.observe(containerRef.current);
+      }
+    };
+
+    runPixi();
+
+    return () => {
+      if (observer) observer.disconnect();
+      if (app) {
+        try {
+          if (app.renderer && app.renderer.gl) {
+            const ext = app.renderer.gl.getExtension('WEBGL_lose_context');
+            if (ext) ext.loseContext();
+          }
+        } catch (e) {
+          // ignore
+        }
+        if (app.view && app.view.parentNode) {
+          app.view.parentNode.removeChild(app.view);
+        }
+        app.destroy(true, { children: true });
+      }
+    };
+  }, [canvasJson, width, height, isVisible, capResolution]);
+
+  const aspect = width && height ? width / height : 16 / 9;
+  return (
+    <div 
+      ref={containerRef} 
+      role="img"
+      aria-label="Template canvas preview"
+      className="w-full h-full relative overflow-hidden rounded-2xl border border-[#1d1d20]" 
+      style={{ aspectRatio: aspect }} 
+    />
+  );
+};
+
+function MarketplaceInner() {
+  const { openOnboarding, user, subscription, profile, signInWithGoogle } = useMarketing();
+  const [activeCategory, setActiveCategory] = useState<string>("all");
+  const [searchQuery, setSearchQuery] = useState<string>("");
+  const [selectedTpl, setSelectedTpl] = useState<TemplateItem | null>(null);
+  const [templates, setTemplates] = useState<TemplateItem[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  // Pagination state
+  const [currentPage, setCurrentPage] = useState(1);
+  const ITEMS_PER_PAGE = 3;
+
+  // Modal display states
+  const [isFullScreenPreview, setIsFullScreenPreview] = useState(false);
+  const [showAuthModal, setShowAuthModal] = useState(false);
+  const [showUpgradeModal, setShowUpgradeModal] = useState(false);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  // Upgrade state variables
+  const [selectedTier, setSelectedTier] = useState<"pro" | "ultra">("pro");
+  const [cardNumber, setCardNumber] = useState("");
+  const [cvc, setCvc] = useState("");
+  const [cardHolder, setCardHolder] = useState("");
+  const [cardExpiry, setCardExpiry] = useState("");
+  const [billingLoading, setBillingLoading] = useState(false);
+  const [billingError, setBillingError] = useState<string | null>(null);
+
+  // Determine user tier role
+  const isPro = subscription?.status === "active" || profile?.role === "admin" || profile?.role === "super_admin";
+
+  // Fetch templates dynamically from Supabase 'templates' table
+  useEffect(() => {
+    async function loadTemplates() {
+      try {
+        const { data, error } = await supabase
+          .from("templates")
+          .select("*")
+          .eq("is_public", true);
+
+        if (error) throw error;
+
+        if (data && data.length > 0) {
+          const mapped = data.map((dbTpl: any) => {
+            const settings = dbTpl.settings || {};
+            const category = dbTpl.category || "YouTube Thumbnail";
+            return {
+              id: dbTpl.id,
+              title: dbTpl.title,
+              description: dbTpl.description || "",
+              category: category,
+              aspectRatio: dbTpl.aspect_ratio || "16:9",
+              sizeDesc: `${dbTpl.width} x ${dbTpl.height} (${dbTpl.aspect_ratio || "16:9"})`,
+              className: "md:col-span-1 md:row-span-1",
+              previewBg: "bg-zinc-950",
+              isPremium: dbTpl.visibility_tier === "premium",
+              width: dbTpl.width,
+              height: dbTpl.height,
+              canvasJson: dbTpl.canvas_json,
+              settings: {
+                roughness: typeof settings.roughness === "number" ? settings.roughness : 0.1,
+                metalness: typeof settings.metalness === "number" ? settings.metalness : 0.5,
+                opacity: typeof settings.opacity === "number" ? settings.opacity : 0.8,
+                ior: typeof settings.ior === "number" ? settings.ior : 1.2
+              }
+            };
+          });
+          setTemplates(mapped);
+        } else {
+          setTemplates(FALLBACK_TEMPLATES);
+        }
+      } catch (err) {
+        console.error("Database query failed, falling back to static structures:", err);
+        setTemplates(FALLBACK_TEMPLATES);
+      } finally {
+        setLoading(false);
+      }
+    }
+    loadTemplates();
+  }, []);
+
+  // Load category from query parameters on mount
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      const categoryParam = params.get("category");
+      if (categoryParam) {
+        const exists = CATEGORIES.some(c => c.id === categoryParam);
+        if (exists) {
+          setActiveCategory(categoryParam);
+        }
+      }
+    }
+  }, []);
+
+  // Reset pagination to page 1 when category changes
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [activeCategory]);
+
+
+  const modalRef = useRef<HTMLDivElement>(null);
+  const lastActiveElementRef = useRef<HTMLElement | null>(null);
+
+  const isModalOpen = !!((selectedTpl && isFullScreenPreview) || showAuthModal || showUpgradeModal);
+
+  useEffect(() => {
+    if (!isModalOpen) {
+      if (lastActiveElementRef.current) {
+        lastActiveElementRef.current.focus();
+        lastActiveElementRef.current = null;
+      }
+      return;
+    }
+
+    lastActiveElementRef.current = document.activeElement as HTMLElement;
+
+    const timeoutId = setTimeout(() => {
+      if (modalRef.current) {
+        const focusManager = new KeyboardFocusManager(modalRef.current);
+        focusManager.setInitialFocus();
+      }
+    }, 50);
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Tab" && modalRef.current) {
+        const focusManager = new KeyboardFocusManager(modalRef.current);
+        focusManager.handleTabKey(e);
+      }
+      if (e.key === "Escape") {
+        setIsFullScreenPreview(false);
+        setShowAuthModal(false);
+        setShowUpgradeModal(false);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      clearTimeout(timeoutId);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isModalOpen]);
+
+  const openFullScreenPreview = (tpl: TemplateItem) => {
+    setSelectedTpl(tpl);
+    setIsFullScreenPreview(true);
+  };
+
+  const handleLaunchWorkspace = (tpl: TemplateItem) => {
+    // 1. Check if authenticated
+    if (!user) {
+      alert("Please create an account first");
+      setShowAuthModal(true);
+      return;
+    }
+
+    // 2. Check if free tier on premium template
+    if (tpl.isPremium && !isPro) {
+      alert("Please upgrade to a PRO or ULTRA plan");
+      setShowUpgradeModal(true);
+      return;
+    }
+
+    // 3. Launch editor workspace
+    let editorUrl = process.env.NEXT_PUBLIC_EDITOR_URL;
+    if (!editorUrl && typeof window !== "undefined") {
+      const isLocal = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
+      editorUrl = isLocal ? `http://${window.location.hostname}:3001` : window.location.origin;
+    }
+
+    // If blank template, load size query params
+    if (tpl.id.startsWith("blank-")) {
+      window.location.href = `${editorUrl}?width=${tpl.width}&height=${tpl.height}&category=${encodeURIComponent(tpl.category)}&title=${encodeURIComponent(tpl.title)}`;
+    } else {
+      window.location.href = `${editorUrl}?template=${tpl.id}`;
+    }
+  };
+
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => {
+      setToastMessage(null);
+    }, 4000);
+  };
+
+  const handleUpgradeSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBillingLoading(true);
+    setBillingError(null);
+
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        setBillingError("You must be logged in to upgrade.");
+        setBillingLoading(false);
+        return;
+      }
+
+      if (!cardNumber || !cvc) {
+        setBillingError("Card number and CVC are required.");
+        setBillingLoading(false);
+        return;
+      }
+
+      const apiBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8787/api/v1";
