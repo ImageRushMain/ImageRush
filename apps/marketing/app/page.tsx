@@ -312,3 +312,338 @@ const PixiPreviewCard = ({ canvasJson, width, height, capResolution = true }: { 
     <div ref={containerRef} className="w-full h-full relative overflow-hidden rounded-2xl border border-[#1d1d20]" style={{ aspectRatio: aspect }} />
   );
 };
+
+const CATEGORY_CONFIG: Record<string, { width: number; height: number; aspectRatio: string }> = {
+  "YouTube Thumbnail": { width: 1280, height: 720, aspectRatio: "16/9" },
+  "YouTube Banner": { width: 2560, height: 1440, aspectRatio: "16/9" },
+  "Discord Profile Banner": { width: 600, height: 240, aspectRatio: "5/2" },
+  "Discord Server Banner": { width: 960, height: 540, aspectRatio: "16/9" },
+  "Discord PFP": { width: 1024, height: 1024, aspectRatio: "1/1" },
+  "Twitter Header": { width: 1500, height: 500, aspectRatio: "3/1" },
+  "Twitch Overlay": { width: 1920, height: 1080, aspectRatio: "16/9" },
+  "TikTok Background": { width: 1080, height: 1920, aspectRatio: "9/16" },
+  "Instagram Post": { width: 1080, height: 1080, aspectRatio: "1/1" },
+  "Instagram Story": { width: 1080, height: 1920, aspectRatio: "9/16" }
+};
+
+const getBlankTemplate = (category: string) => {
+  const config = CATEGORY_CONFIG[category];
+  return {
+    id: `blank-${category.toLowerCase().replace(/\s+/g, "-")}`,
+    title: `Blank ${category}`,
+    category: category,
+    width: config.width,
+    height: config.height,
+    aspectRatio: config.aspectRatio,
+    canvas_json: {
+      layers: [
+        {
+          id: "blank-text",
+          type: "text",
+          x: Math.floor(config.width * 0.1),
+          y: Math.floor(config.height * 0.45),
+          width: Math.floor(config.width * 0.8),
+          height: Math.floor(config.height * 0.1),
+          rotation: 0,
+          opacity: 1,
+          visible: true,
+          properties: {
+            textContent: `BLANK ${category.toUpperCase()}`,
+            fontColor: "#a1a1aa",
+            textFont: "Outfit",
+            fontSize: Math.floor(config.height * 0.08)
+          }
+        }
+      ],
+      background: { type: "solid", color: "#18181b" }
+    }
+  };
+};
+
+const FALLBACK_TEMPLATES = [
+  {
+    id: "8c9c0c1b-f728-4ad0-bb2e-744043b44b82",
+    title: "Plasma Vortex Charge",
+    category: "Discord PFP",
+    width: 1024,
+    height: 1024,
+    aspectRatio: "1/1",
+    visibilityTier: "all",
+    canvas_json: {
+      layers: [
+        {
+          id: "bg-1",
+          type: "image",
+          name: "Vortex Backdrop",
+          x: 0,
+          y: 0,
+          width: 1024,
+          height: 1024,
+          rotation: 0,
+          opacity: 1.0,
+          visible: true,
+          properties: { url: "/assets/dark_sky_background.png" }
+        },
+        {
+          id: "text-1",
+          type: "text",
+          name: "Plasma Vortex",
+          x: 112,
+          y: 462,
+          width: 800,
+          height: 100,
+          rotation: 0,
+          opacity: 1.0,
+          zIndex: 1,
+          locked: false,
+          visible: true,
+          properties: {
+            textContent: "PLASMA VORTEX",
+            textFont: "Outfit",
+            fontSize: 100,
+            fontColor: "#ffffff",
+            fontWeight: "bold",
+            letterSpacing: 2,
+            align: "center",
+            textEffect: "cinematic_glow",
+            effectColor: "#ff0000",
+            effectConfig: { glowIntensity: 1.5, edgeFringing: 0.2 },
+            textAnimation: "vortex_cinematic_sequence",
+            animationConfig: {
+              speed: 1.0,
+              loop: true,
+              scenes: {
+                trails: { enabled: true, duration: 1.0, color: "#ff0000" },
+                shatter: { enabled: true, duration: 1.0, color: "#ff3333" },
+                vortex: { enabled: true, duration: 0.5, color: "#ff0000" },
+                reveal: { enabled: true, duration: 0.5, color: "#ff0000" }
+              }
+            }
+          }
+        }
+      ],
+      version: "1.0.0"
+    }
+  },
+  ...Object.keys(CATEGORY_CONFIG).filter(c => c !== "YouTube Banner").map(getBlankTemplate)
+];
+
+export default function MarketingPage() {
+  const [showcaseTemplates, setShowcaseTemplates] = useState<any[]>([]);
+
+  // Fetch showcase templates dynamically from Supabase
+  useEffect(() => {
+    async function loadShowcase() {
+      try {
+        const { data, error } = await supabase
+          .from("templates")
+          .select("*")
+          .eq("showcase_on_landing", true)
+          .eq("is_public", true);
+
+        if (error) throw error;
+
+        if (data && data.length > 0) {
+          setShowcaseTemplates(data);
+        } else {
+          // Fallback static templates
+          setShowcaseTemplates(FALLBACK_TEMPLATES);
+        }
+      } catch (err) {
+        console.error("Showcase templates fetch failed", err);
+        setShowcaseTemplates(FALLBACK_TEMPLATES);
+      }
+    }
+    loadShowcase();
+  }, []);
+
+  // Duplicate items to ensure smooth continuous marquee effect
+  const marqueeItems = [...showcaseTemplates, ...showcaseTemplates, ...showcaseTemplates];
+
+  return (
+    <MarketingProvider>
+      <style>{`
+        @keyframes marquee {
+          0% { transform: translateX(0); }
+          100% { transform: translateX(-33.3333%); }
+        }
+        .animate-marquee {
+          animation: marquee 25s linear infinite;
+        }
+        .animate-marquee:hover {
+          animation-play-state: paused;
+        }
+        .shadow-neon-glow {
+          box-shadow: 0 0 15px rgba(99, 102, 241, 0.4);
+          border: 1px solid rgba(129, 140, 248, 0.5);
+        }
+        .shadow-neon-glow:hover {
+          box-shadow: 0 0 25px rgba(99, 102, 241, 0.7);
+          border: 1px solid rgba(129, 140, 248, 0.8);
+        }
+      `}</style>
+
+      {/* Main Landing page wrapper */}
+      <div className="w-full bg-[#09090b] text-[#f5f5f5] transition-colors duration-500 overflow-hidden">
+        
+        {/* Hero Section */}
+        <section className="relative w-full min-h-[100dvh] flex flex-col justify-between pt-32 pb-16 px-6 md:px-12 z-10">
+          <div className="absolute inset-0 z-0 pointer-events-none opacity-60">
+            <LazySceneWrapper />
+          </div>
+
+          <HeroContent />
+
+          {/* Bottom Hero Stats (Developer-agnostic) */}
+          <div className="w-full max-w-6xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-8 border-t border-zinc-800 pt-8 z-10 bg-[#111113]/30 backdrop-blur-sm rounded-2xl p-6">
+            <div className="flex flex-col gap-1">
+              <span className="text-[10px] font-mono tracking-wider text-zinc-500 uppercase">Interactive Previews</span>
+              <span className="text-xl font-bold tracking-tight text-white">Instant Sandbox</span>
+            </div>
+            <div className="flex flex-col gap-1">
+              <span className="text-[10px] font-mono tracking-wider text-zinc-500 uppercase">Available Sizes</span>
+              <span className="text-xl font-bold tracking-tight text-white">10+ Social Formats</span>
+            </div>
+            <div className="flex flex-col gap-1">
+              <span className="text-[10px] font-mono tracking-wider text-zinc-500 uppercase">Account Allowances</span>
+              <span className="text-xl font-bold tracking-tight text-white">Daily Auto Credits</span>
+            </div>
+            <div className="flex flex-col gap-1">
+              <span className="text-[10px] font-mono tracking-wider text-zinc-500 uppercase">Speed Performance</span>
+              <span className="text-xl font-bold tracking-tight text-white">Zero Export Wait</span>
+            </div>
+          </div>
+        </section>
+
+        {/* Features Section (Strictly Developer-agnostic) */}
+        <section id="features" className="w-full py-32 px-6 md:px-12 bg-[#09090b] border-y border-zinc-800">
+          <div className="max-w-6xl mx-auto flex flex-col gap-16">
+            <div className="max-w-xl">
+              <span className="text-xs font-mono uppercase tracking-[0.2em] text-[#3B82F6]">Visual Capabilities</span>
+              <h2 className="text-4xl md:text-5xl font-black tracking-tight text-white mt-2 font-display">
+                Engineered for speed, built for beauty.
+              </h2>
+            </div>
+
+            {/* Bento Grid Layout */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              
+              {/* Card 1: How Templates are Made */}
+              <Card hoverGlow className="md:col-span-2 p-8 flex flex-col justify-between min-h-[360px] bg-[#111113] rounded-[2rem] border-zinc-800 relative overflow-hidden group">
+                <div className="flex justify-between items-start">
+                  <div className="w-10 h-10 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400">
+                    <Sparkle size={20} />
+                  </div>
+                  <span className="text-[10px] font-mono text-zinc-500 tracking-widest">DESIGN FOCUS</span>
+                </div>
+                <div className="my-6">
+                  <div className="flex flex-col gap-2">
+                    <span className="text-xs font-mono text-zinc-400">Canvas Architecture</span>
+                    <div className="h-10 w-full bg-zinc-900 border border-zinc-800 rounded-xl flex items-center px-4 justify-between">
+                      <span className="text-[10px] text-zinc-300 font-mono">1. Professional Backdrop Layer</span>
+                      <span className="text-[9px] text-emerald-400 font-mono">Enabled</span>
+                    </div>
+                    <div className="h-10 w-full bg-zinc-900 border border-zinc-800 rounded-xl flex items-center px-4 justify-between">
+                      <span className="text-[10px] text-zinc-300 font-mono">2. Dynamic Typography Preset</span>
+                      <span className="text-[9px] text-indigo-400 font-mono">Editable</span>
+                    </div>
+                  </div>
+                </div>
+                <div>
+                  <h3 className="text-xl font-bold text-white tracking-tight">
+                    How visual templates are made
+                  </h3>
+                  <p className="text-xs text-zinc-400 mt-1 max-w-lg">
+                    Every preset is meticulously layered by professional creators. Compositions combine optimized dimensions, clean typography constraints, and visual depth to produce studio-grade layouts.
+                  </p>
+                </div>
+              </Card>
+
+              {/* Card 2: Customization Flow */}
+              <Card hoverGlow className="p-8 flex flex-col justify-between min-h-[360px] bg-[#111113] rounded-[2rem] border-zinc-800">
+                <div className="flex justify-between items-start">
+                  <div className="w-10 h-10 rounded-xl bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center text-cyan-400">
+                    <Sliders size={20} />
+                  </div>
+                  <span className="text-[10px] font-mono text-zinc-500 tracking-widest">FLOW CONTROL</span>
+                </div>
+                <div className="my-6 flex flex-col gap-2">
+                  <div className="text-[10px] font-mono text-zinc-400 flex justify-between">
+                    <span>Text Size</span>
+                    <span>72 pt</span>
+                  </div>
+                  <div className="h-1 bg-zinc-800 rounded-full w-full relative">
+                    <div className="absolute left-0 top-0 bottom-0 bg-cyan-400 rounded-full w-[72%]" />
+                  </div>
+                  <div className="text-[10px] font-mono text-zinc-400 flex justify-between mt-2">
+                    <span>Filter Strength</span>
+                    <span>Active</span>
+                  </div>
+                  <div className="flex gap-2">
+                    <span className="px-2 py-0.5 bg-zinc-900 border border-zinc-800 rounded text-[9px] text-zinc-300 font-mono">Solid background</span>
+                    <span className="px-2 py-0.5 bg-zinc-900 border border-zinc-800 rounded text-[9px] text-zinc-300 font-mono">Motion Trails</span>
+                  </div>
+                </div>
+                <div>
+                  <h3 className="text-xl font-bold text-white tracking-tight">
+                    Frictionless customization flow
+                  </h3>
+                  <p className="text-xs text-zinc-400 mt-1">
+                    Take full control of the canvas properties. Dynamically edit text parameters, apply organic background filters, and switch between animated and static modes in one click.
+                  </p>
+                </div>
+              </Card>
+
+              {/* Card 3: Ease of Use */}
+              <Card hoverGlow className="md:col-span-2 p-8 flex flex-col justify-between min-h-[360px] bg-[#111113] rounded-[2rem] border-zinc-800 relative overflow-hidden group">
+                <div className="flex justify-between items-start">
+                  <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
+                    <MonitorPlay size={20} />
+                  </div>
+                  <span className="text-[10px] font-mono text-zinc-500 tracking-widest">EASY ACCESS</span>
+                </div>
+                <div className="my-6 flex gap-4 overflow-x-auto pb-2">
+                  <div className="p-3 bg-zinc-900 border border-zinc-800 rounded-xl flex-shrink-0 text-center w-28">
+                    <span className="text-[10px] font-mono text-zinc-400 uppercase tracking-widest">Apply Style</span>
+                    <span className="text-xs font-bold text-white block mt-1">Neon Glow</span>
+                  </div>
+                  <div className="p-3 bg-zinc-900 border border-zinc-800 rounded-xl flex-shrink-0 text-center w-28">
+                    <span className="text-[10px] font-mono text-zinc-400 uppercase tracking-widest">Preset</span>
+                    <span className="text-xs font-bold text-white block mt-1">Retro Glitch</span>
+                  </div>
+                  <div className="p-3 bg-zinc-900 border border-zinc-800 rounded-xl flex-shrink-0 text-center w-28">
+                    <span className="text-[10px] font-mono text-zinc-400 uppercase tracking-widest">Layout</span>
+                    <span className="text-xs font-bold text-white block mt-1">16:9 Landscape</span>
+                  </div>
+                </div>
+                <div>
+                  <h3 className="text-xl font-bold text-white tracking-tight">
+                    Instant sandbox presets & macros
+                  </h3>
+                  <p className="text-xs text-zinc-400 mt-1 max-w-lg">
+                    Design without complex software. Apply instant text styles, import typography parameters, and configure custom background filters in a sandbox that gives real-time visual feedback.
+                  </p>
+                </div>
+              </Card>
+
+              {/* Card 4: Generous Credits */}
+              <Card hoverGlow className="p-8 flex flex-col justify-between min-h-[360px] bg-[#111113] rounded-[2rem] border-zinc-800">
+                <div className="flex justify-between items-start">
+                  <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
+                    <Clock size={20} />
+                  </div>
+                  <span className="text-[10px] font-mono text-zinc-500 tracking-widest">DAILY BONUS</span>
+                </div>
+                <div className="my-6 text-center">
+                  <span className="text-3xl font-black font-mono text-amber-400 tracking-tight">Daily Refills</span>
+                  <span className="text-xs text-zinc-500 block mt-1">Credits renewed every midnight UTC</span>
+                </div>
+                <div>
+                  <h3 className="text-xl font-bold text-white tracking-tight">
+                    Automatic credit allocations
+                  </h3>
+                  <p className="text-xs text-zinc-400 mt-1">
+                    Every account receives a recurring credit allowance that automatically replenishes at midnight UTC. Export layouts, PNG graphics, or animated loops at zero additional cost.
+                  </p>
+                </div>
+              </Card>
