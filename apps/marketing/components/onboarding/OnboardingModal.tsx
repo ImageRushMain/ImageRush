@@ -298,3 +298,123 @@ export function OnboardingModal({ isOpen, onLaunch, onClose }: OnboardingModalPr
                     </form>
                   </div>
                 )}
+
+                {error && (
+                  <span role="alert" className="text-xs text-red-400 flex items-center gap-1.5 mt-1 font-mono">
+                    <Warning size={14} aria-hidden="true" /> {error}
+                  </span>
+                )}
+
+                <div className="flex justify-between items-center pt-4 border-t border-[#1d1d20] mt-2">
+                  <div />
+                  <Button 
+                    variant="primary" 
+                    onClick={handleNextStep}
+                    disabled={!user}
+                    className={`gap-2 rounded-xl text-white py-2.5 px-4 font-semibold text-xs ${!user ? "bg-zinc-800 opacity-40 cursor-not-allowed" : "bg-[#3B82F6] hover:bg-[#2563eb]"}`}
+                  >
+                    <span>Authenticate Tenant</span>
+                    <ArrowRight size={14} aria-hidden="true" />
+                  </Button>
+                </div>
+              </motion.div>
+            )}
+
+            {/* Step 2: Keyboard shortcuts orientation */}
+            {step === 2 && (
+              <motion.div
+                key="step-2"
+                initial={{ opacity: 0, x: 50 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -50 }}
+                className="flex flex-col gap-6"
+              >
+                <div>
+                  <span className="text-[10px] font-mono uppercase tracking-widest text-[#3B82F6] font-bold">Step 2 of 3: Shortcut Configuration</span>
+                  <h2 id="onboarding-title-2" className="text-3xl font-black tracking-tight text-white mt-1 font-display">Learn editor shortcuts</h2>
+                  <p className="text-xs text-zinc-400 mt-1">Configure layout telemetry bounds using high speed key command modifiers.</p>
+                </div>
+
+                <div className="flex justify-center bg-[#09090b] border border-[#1d1d20] rounded-2xl p-4">
+                  <KeyboardShortcuts />
+                </div>
+
+                <div className="flex justify-between items-center pt-4 border-t border-[#1d1d20]">
+                  <Button 
+                    variant="ghost" 
+                    onClick={() => {
+                      if (!user) {
+                        setStep(1);
+                      }
+                    }} 
+                    className={`text-zinc-500 hover:text-white text-xs ${user ? "invisible" : ""}`}
+                  >
+                    Back
+                  </Button>
+                  <Button variant="primary" onClick={handleNextStep} className="gap-2 rounded-xl bg-[#3B82F6] hover:bg-[#2563eb] text-white py-2.5 px-4 font-semibold text-xs">
+                    <span>Acknowledge</span>
+                    <ArrowRight size={14} aria-hidden="true" />
+                  </Button>
+                </div>
+              </motion.div>
+            )}
+
+            {/* Step 3: Category Selection */}
+            {step === 3 && (
+              <motion.div
+                key="step-3"
+                initial={{ opacity: 0, x: 50 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -50 }}
+                className="flex flex-col gap-6"
+              >
+                <div>
+                  <span className="text-[10px] font-mono uppercase tracking-widest text-[#3B82F6] font-bold">Step 3 of 3: Template Category</span>
+                  <h2 id="onboarding-title-3" className="text-3xl font-black tracking-tight text-white mt-1 font-display">Select default category</h2>
+                  <p className="text-xs text-zinc-400 mt-1">Specify your target format to prepare the WebGL compositor.</p>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3 max-h-60 overflow-y-auto pr-1" role="radiogroup" aria-label="Target Categories">
+                  {ONBOARDING_CATEGORIES.map((cat) => (
+                    <div
+                      key={cat.id}
+                      onClick={() => setSelectedCategory(cat.id)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setSelectedCategory(cat.id);
+                        }
+                      }}
+                      tabIndex={0}
+                      role="radio"
+                      aria-checked={selectedCategory === cat.id}
+                      className={`border p-3.5 rounded-2xl cursor-pointer transition-all flex flex-col justify-between focus-visible:ring-2 focus-visible:ring-[#3B82F6] focus-visible:outline-none ${
+                        selectedCategory === cat.id
+                          ? "border-[#3B82F6] bg-[#09090b] shadow-[0_0_12px_rgba(59,130,246,0.25)]"
+                          : "border-[#1d1d20] bg-[#111113] hover:border-zinc-700"
+                      }`}
+                    >
+                      <span className="text-xs font-bold text-white block">{cat.id}</span>
+                      <span className="text-[9px] font-mono text-zinc-500 mt-1 block">
+                        {cat.width} x {cat.height} ({cat.aspect})
+                      </span>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="flex justify-between items-center pt-4 border-t border-[#1d1d20] mt-2">
+                  <Button variant="ghost" onClick={() => setStep(2)} className="text-zinc-500 hover:text-white text-xs">Back</Button>
+                  <Button variant="primary" onClick={handleComplete} className="gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-[#3B82F6] hover:from-blue-500 hover:to-sky-500 text-white py-2.5 px-4 font-semibold text-xs shadow-neon">
+                    <span>Launch Editor Canvas</span>
+                    <CheckCircle size={14} aria-hidden="true" />
+                  </Button>
+                </div>
+              </motion.div>
+            )}
+
+          </motion.div>
+        </div>
+      )}
+    </AnimatePresence>
+  );
+}
