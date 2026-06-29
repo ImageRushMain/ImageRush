@@ -197,3 +197,104 @@ export function OnboardingModal({ isOpen, onLaunch, onClose }: OnboardingModalPr
                   <h2 id="onboarding-title-1" className="text-3xl font-black tracking-tight text-white mt-1 font-display">Secure your workspace</h2>
                   <p className="text-xs text-zinc-400 mt-1">Sign in using OAuth or create a custom email account to secure your workspace.</p>
                 </div>
+
+                {user ? (
+                  <div className="p-5 rounded-2xl bg-[#09090b] border border-[#1d1d20] flex flex-col gap-4">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-full bg-[#3B82F6]/10 border border-[#3B82F6]/20 flex items-center justify-center text-[#3B82F6]">
+                        <ShieldCheck size={20} aria-hidden="true" />
+                      </div>
+                      <div className="flex flex-col text-xs leading-normal">
+                        <span className="text-zinc-400">Identity successfully verified:</span>
+                        <strong className="text-white font-mono">{user.email}</strong>
+                      </div>
+                    </div>
+                    
+                    <div className="flex justify-between items-center border-t border-[#1d1d20] pt-3 text-[10px]">
+                      <button onClick={signOut} className="text-red-400 hover:text-red-300 transition-colors font-mono">
+                        Disconnect Session
+                      </button>
+                      <span className="text-emerald-400 flex items-center gap-1">
+                        ● Authorized
+                      </span>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
+                    {/* Left side: Google OAuth */}
+                    <div className="flex flex-col gap-4 h-full justify-center">
+                      <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-500">Fast track setup</span>
+                      <button
+                        onClick={async () => {
+                          setError("");
+                          try {
+                            // Record where to return after the OAuth round-trip
+                            // so /auth/callback can send the user back here.
+                            if (typeof window !== "undefined") {
+                              sessionStorage.setItem("imagerush_auth_return_to", window.location.pathname + window.location.search);
+                            }
+                            await signInWithGoogle();
+                          } catch (err: any) {
+                            // Throws on misconfigured credentials / blocked popup.
+                            setError(err?.message || "Google sign-in failed. Please try again.");
+                          }
+                        }}
+                        className="flex items-center justify-center gap-3 py-3 px-4 rounded-xl bg-[#09090b] border border-[#1d1d20] hover:bg-[#1d1d20] hover:border-zinc-700 transition-all text-xs font-semibold text-white"
+                      >
+                        <GoogleLogo size={16} weight="bold" className="text-[#3B82F6]" aria-hidden="true" />
+                        <span>Sign In with Google</span>
+                      </button>
+                    </div>
+
+                    {/* Right side: Email/Password */}
+                    <form onSubmit={handleEmailAuthSubmit} className="flex flex-col gap-3 border-l border-[#1d1d20] pl-6">
+                      <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-500">
+                        {isSignUp ? "Register with Email" : "Sign In with Email"}
+                      </span>
+                      
+                      <div className="flex flex-col gap-1">
+                        <label htmlFor="onboarding-email-input" className="sr-only">Email Address</label>
+                        <input
+                          id="onboarding-email-input"
+                          type="email"
+                          placeholder="name@company.com"
+                          required
+                          value={email}
+                          onChange={(e) => setEmail(e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl text-xs bg-[#09090b] border border-[#1d1d20] text-white focus:border-[#3B82F6] focus:outline-none placeholder-zinc-600"
+                        />
+                      </div>
+
+                      <div className="flex flex-col gap-1">
+                        <label htmlFor="onboarding-password-input" className="sr-only">Password</label>
+                        <input
+                          id="onboarding-password-input"
+                          type="password"
+                          placeholder="Password (min 6 chars)"
+                          required
+                          value={password}
+                          onChange={(e) => setPassword(e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl text-xs bg-[#09090b] border border-[#1d1d20] text-white focus:border-[#3B82F6] focus:outline-none placeholder-zinc-600"
+                        />
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={authLoading}
+                        className="w-full py-2.5 rounded-xl bg-zinc-800 text-xs font-semibold hover:bg-zinc-700 transition-all disabled:opacity-50 text-white flex items-center justify-center gap-2"
+                      >
+                        {authLoading ? "Verifying..." : isSignUp ? "Create Account" : "Access Account"}
+                      </button>
+
+                      <div className="text-center mt-1">
+                        <button
+                          type="button"
+                          onClick={() => setIsSignUp(!isSignUp)}
+                          className="text-[10px] font-mono text-[#3B82F6] hover:underline"
+                        >
+                          {isSignUp ? "Already have account? Sign In" : "Need workspace account? Register"}
+                        </button>
+                      </div>
+                    </form>
+                  </div>
+                )}
