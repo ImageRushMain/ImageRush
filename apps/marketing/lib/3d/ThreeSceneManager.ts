@@ -107,3 +107,104 @@ export class ThreeSceneManager {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   }
+
+  private initScene(): void {
+    this.scene = new THREE.Scene();
+    // Subtle fog to blend distant geometries into the background color
+    this.scene.fog = new THREE.FogExp2(0xfbfbfa, 0.015);
+  }
+
+  private initCamera(): void {
+    this.camera = new THREE.PerspectiveCamera(
+      45,
+      this.container.clientWidth / this.container.clientHeight,
+      0.1,
+      100
+    );
+    this.camera.position.set(0, 0, 12);
+  }
+
+  private initLighting(): void {
+    // 1. Ambient lighting for base details
+    this.ambientLight = new THREE.AmbientLight(0xffffff, 0.2);
+    this.scene.add(this.ambientLight);
+
+    // 2. Primary directional key light casting shadows
+    this.directionalLight = new THREE.DirectionalLight(0xffffff, 1.2);
+    this.directionalLight.position.set(8, 12, 8);
+    this.directionalLight.castShadow = true;
+    
+    // Configure precise shadow maps
+    this.directionalLight.shadow.mapSize.width = 2048;
+    this.directionalLight.shadow.mapSize.height = 2048;
+    this.directionalLight.shadow.camera.near = 0.5;
+    this.directionalLight.shadow.camera.far = 40;
+    
+    // Shadow box limits (optimized for landing page scope)
+    const frustumSize = 15;
+    this.directionalLight.shadow.camera.left = -frustumSize;
+    this.directionalLight.shadow.camera.right = frustumSize;
+    this.directionalLight.shadow.camera.top = frustumSize;
+    this.directionalLight.shadow.camera.bottom = -frustumSize;
+    this.directionalLight.shadow.bias = -0.0002;
+    this.directionalLight.shadow.normalBias = 0.02;
+
+    this.scene.add(this.directionalLight);
+
+    // 3. Rim light positioned behind objects for edge highlights
+    this.rimLight = new THREE.DirectionalLight(0x00f0ff, 0.8);
+    this.rimLight.position.set(-8, 5, -8);
+    this.scene.add(this.rimLight);
+
+    // 4. Fill point light to soften shadows on the opposite side
+    this.fillLight = new THREE.PointLight(0xfff5ea, 0.4, 30, 2);
+    this.fillLight.position.set(-6, -4, 4);
+    this.scene.add(this.fillLight);
+  }
+
+  private initPostProcessing(): void {
+    this.composer = new EffectComposer(this.renderer);
+    
+    // RenderPass renders the raw scene details first
+    this.renderPass = new RenderPass(this.scene, this.camera);
+    this.composer.addPass(this.renderPass);
+
+    // Depth of Field pass for physical camera lens blur
+    this.bokehPass = new BokehPass(this.scene, this.camera, {
+      focus: 12.0,
+      aperture: 0.015,
+      maxblur: 0.008,
+    });
+    this.composer.addPass(this.bokehPass);
+
+    // Bloom/Glow pass to accentuate emissive lighting and neon highlights
+    this.bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(this.container.clientWidth, this.container.clientHeight),
+      0.6,  // strength
+      0.3,  // radius
+      0.9   // threshold (only bright highlights glow)
+    );
+    this.composer.addPass(this.bloomPass);
+
+    // FXAA Anti-aliasing pass (essential since standard WebGL antialias is disabled)
+    this.fxaaPass = new ShaderPass(FXAAShader);
+    this.updateFXAAResolution();
+    this.composer.addPass(this.fxaaPass);
+  }
+
+  private updateFXAAResolution(): void {
+    if (!this.fxaaPass) return;
+    const pixelRatio = this.renderer.getPixelRatio();
+    this.fxaaPass.material.uniforms["resolution"].value.set(
+      1 / (this.container.clientWidth * pixelRatio),
+      1 / (this.container.clientHeight * pixelRatio)
+    );
+  }
+
+  private bindEvents(): void {
+    if (typeof window !== "undefined") {
+      window.addEventListener("resize", this.handleResize);
+    }
+  }
+
+  private handleResize = (): void => {
