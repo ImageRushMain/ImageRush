@@ -208,3 +208,115 @@ export class ThreeSceneManager {
   }
 
   private handleResize = (): void => {
+    if (this.isDestroyed) return;
+
+    const width = this.container.clientWidth;
+    const height = this.container.clientHeight;
+
+    this.camera.aspect = width / height;
+    this.camera.updateProjectionMatrix();
+
+    this.renderer.setSize(width, height);
+    this.renderer.setPixelRatio(Math.min(typeof window !== "undefined" ? window.devicePixelRatio : 1, 2));
+
+    if (this.composer) {
+      this.composer.setSize(width, height);
+      this.updateFXAAResolution();
+      this.bloomPass.setSize(width, height);
+    }
+  };
+
+  private startLoop(): void {
+    const loop = (): void => {
+      if (this.isDestroyed) return;
+      if (this.isPaused) {
+        if (typeof window !== "undefined") {
+          requestAnimationFrame(loop);
+        }
+        return;
+      }
+
+      this.timer.update();
+      const delta = this.timer.getDelta();
+      const elapsed = this.timer.getElapsed();
+
+      // Trigger user update callbacks
+      this.updateCallbacks.forEach((cb) => cb(delta, elapsed));
+
+      if (this.composer) {
+        this.composer.render();
+      } else {
+        this.renderer.render(this.scene, this.camera);
+      }
+
+      if (typeof window !== "undefined") {
+        requestAnimationFrame(loop);
+      }
+    };
+
+    if (typeof window !== "undefined") {
+      requestAnimationFrame(loop);
+    }
+  }
+
+  // API Methods for externals
+  public addUpdateCallback(cb: (delta: number, elapsed: number) => void): void {
+    this.updateCallbacks.add(cb);
+  }
+
+  public setPaused(paused: boolean): void {
+    this.isPaused = paused;
+  }
+
+  public removeUpdateCallback(cb: (delta: number, elapsed: number) => void): void {
+    this.updateCallbacks.delete(cb);
+  }
+
+  public getScene(): THREE.Scene {
+    return this.scene;
+  }
+
+  public getCamera(): THREE.PerspectiveCamera {
+    return this.camera;
+  }
+
+  public setBokehFocus(distance: number): void {
+    if (this.bokehPass) {
+      (this.bokehPass.uniforms as any)["focus"].value = distance;
+    }
+  }
+
+  public setBloomStrength(strength: number): void {
+    if (this.bloomPass) {
+      this.bloomPass.strength = strength;
+    }
+  }
+
+  public dispose(): void {
+    this.isDestroyed = true;
+    if (typeof window !== "undefined") {
+      window.removeEventListener("resize", this.handleResize);
+    }
+    this.updateCallbacks.clear();
+
+    // Clean up WebGL configurations
+    destroyThreeScene(this.scene);
+    
+    // Dispose lights
+    this.ambientLight.dispose();
+    this.directionalLight.dispose();
+    this.rimLight.dispose();
+    this.fillLight.dispose();
+
+    // Dispose post passes
+    if (this.composer) {
+      this.composer.dispose();
+      this.renderPass.dispose();
+      this.bloomPass.dispose();
+      this.bokehPass.dispose();
+      this.fxaaPass.dispose();
+    }
+
+    this.renderer.dispose();
+  }
+}
