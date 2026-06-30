@@ -98,3 +98,103 @@ export function MarketingProvider({ children }: { children: React.ReactNode }) {
     }
 
     // Check initial active session
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      const activeUser = session?.user ?? null;
+      setUser(activeUser);
+      if (activeUser) {
+        fetchUserData(activeUser.id);
+      } else {
+        setAuthLoading(false);
+      }
+    });
+
+    // Listen to changes in auth states
+    const { data: { subscription: authListener } } = supabase.auth.onAuthStateChange(
+      async (_event, session) => {
+        const activeUser = session?.user ?? null;
+        setUser(activeUser);
+        if (activeUser) {
+          await fetchUserData(activeUser.id);
+        } else {
+          setProfile(null);
+          setCredits(null);
+          setSubscription(null);
+          setAuthLoading(false);
+        }
+      }
+    );
+
+    return () => {
+      authListener.unsubscribe();
+    };
+  }, []);
+
+  const signInWithGoogle = async () => {
+    try {
+      // Guard against misconfigured credentials — otherwise signInWithOAuth
+      // navigates the browser to an invalid URL (e.g. "sk_test_.../auth/...")
+      // and the user sees a raw navigation error with no useful cause.
+      if (!isSupabaseConfigured()) {
+        throw new Error(
+          "Supabase isn't configured. Set NEXT_PUBLIC_SUPABASE_URL and " +
+            "NEXT_PUBLIC_SUPABASE_ANON_KEY in apps/marketing/.env.local, then " +
+            "add this site to Supabase → Authentication → URL Configuration → Redirect URLs."
+        );
+      }
+
+      // Stash onboarding active flag
+      if (typeof window !== "undefined") {
+        localStorage.setItem("imagerush_onboarding_active", "true");
+        sessionStorage.setItem("imagerush_onboarding_active", "true");
+      }
+
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          // After Google redirects back, Supabase exchanges the code and lands
+          // here with the session in the URL hash. detectSessionInUrl (set on
+          // the client) parses it automatically.
+          redirectTo:
+            typeof window !== "undefined"
+              ? `${window.location.origin}/auth/callback`
+              : undefined,
+        },
+      });
+      if (error) throw error;
+    } catch (err: any) {
+      // Re-throw so the caller (nav button / onboarding modal) can surface a
+      // visible error instead of silently logging to the console.
+      console.error("Google login initiation error:", err);
+      throw err;
+    }
+  };
+
+  const signOut = async () => {
+    try {
+      const { error } = await supabase.auth.signOut();
+      if (error) throw error;
+    } catch (err) {
+      console.error("Sign-out error:", err);
+    }
+  };
+
+  const handleLaunchStudio = async (data: OnboardingData) => {
+    setIsOnboardingOpen(false);
+    // Snapshot for the splash before any async mutation.
+    const splashData = { ...data };
+    setRedirectingData(splashData);
+
+    if (typeof window !== "undefined") {
+      localStorage.removeItem("imagerush_onboarding_active");
+      sessionStorage.removeItem("imagerush_onboarding_active");
+    }
+
+    let editorUrl = process.env.NEXT_PUBLIC_EDITOR_URL;
+    if (!editorUrl && typeof window !== "undefined") {
+      const isLocal = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
+      editorUrl = isLocal ? `http://${window.location.hostname}:3001` : window.location.origin;
+    }
+
+    const finalSlug = data.slug;
+
+    // Redirect to the Vite Editor app
