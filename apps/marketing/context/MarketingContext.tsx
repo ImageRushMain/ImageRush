@@ -198,3 +198,93 @@ export function MarketingProvider({ children }: { children: React.ReactNode }) {
     const finalSlug = data.slug;
 
     // Redirect to the Vite Editor app
+    setTimeout(() => {
+      if (typeof window !== "undefined" && editorUrl) {
+        if (data.isBlank) {
+          window.location.href = `${editorUrl}?slug=${finalSlug}&width=${data.width}&height=${data.height}&category=${encodeURIComponent(data.category || "")}&title=${encodeURIComponent("Blank " + (data.category || "Design"))}`;
+        } else {
+          window.location.href = `${editorUrl}?slug=${finalSlug}&template=${data.templateId}`;
+        }
+      }
+    }, 2500);
+  };
+
+  return (
+    <MarketingContext.Provider
+      value={{
+        assetsLoaded,
+        openOnboarding: () => setIsOnboardingOpen(true),
+        closeOnboarding: () => setIsOnboardingOpen(false),
+        user,
+        profile,
+        credits,
+        subscription,
+        authLoading,
+        signInWithGoogle,
+        signOut,
+      }}
+    >
+      <LenisScrollWrapper>
+        {/* 1. Global Preloader UI */}
+        <PreloaderUI onLoadComplete={() => setAssetsLoaded(true)} />
+
+        {/* 2. Floating Navigation Island */}
+        {assetsLoaded && (
+          <DynamicIslandNav onEnterStudio={() => setIsOnboardingOpen(true)} />
+        )}
+
+        {children}
+
+        {/* 4. Onboarding Modal Overlay */}
+        <OnboardingModal
+          isOpen={isOnboardingOpen}
+          onLaunch={handleLaunchStudio}
+          onClose={() => {
+            setIsOnboardingOpen(false);
+            if (typeof window !== "undefined") {
+              localStorage.removeItem("imagerush_onboarding_active");
+              sessionStorage.removeItem("imagerush_onboarding_active");
+            }
+          }}
+        />
+
+        {/* 5. Redirecting Overlay splash screen */}
+        <AnimatePresence>
+          {redirectingData && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              role="status"
+              aria-live="polite"
+              className="fixed inset-0 bg-[#09090b] text-white flex flex-col items-center justify-center z-[100] p-6 text-center"
+            >
+              <div className="flex flex-col items-center gap-6 max-w-sm">
+                <Sparkle size={40} className="text-cyan-400 animate-spin" aria-hidden="true" />
+                <h2 className="text-2xl font-bold tracking-tight">Creating Studio</h2>
+                <p className="text-sm text-zinc-400">
+                  Registering subdomain <code className="text-white">imagerush.com/{redirectingData.slug}</code> using isolated Supabase RLS schemas...
+                </p>
+                <div 
+                  role="progressbar" 
+                  aria-label="Loading workspace"
+                  className="w-32 h-[2px] bg-zinc-800 rounded-full overflow-hidden relative mt-2"
+                >
+                  <div className="h-full bg-cyan-400 w-full animate-shimmer" />
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </LenisScrollWrapper>
+    </MarketingContext.Provider>
+  );
+}
+
+export function useMarketing() {
+  const context = useContext(MarketingContext);
+  if (!context) {
+    throw new Error("useMarketing must be used within a MarketingProvider");
+  }
+  return context;
+}
