@@ -1,0 +1,128 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Brand Colors (Premium Dark Monochrome Palette by default) */
+    --color-background-bone: #09090b;
+    --color-background-pure: #09090b;
+    --color-surface-card: #111113;
+    --color-border-crisp: #1d1d20;
+    --color-border-hover: #3B82F6;
+    
+    /* Neutrals */
+    --color-neutral-primary: #f5f5f5;
+    --color-neutral-secondary: #a1a1aa;
+    --color-neutral-tertiary: #71717a;
+    --color-neutral-offblack: #111113;
+
+    /* Singular Electric Accent */
+    --color-accent-cyan: #3B82F6;
+    --color-accent-cyan-hover: #2563eb;
+    --color-accent-cyan-rgb: 59, 130, 246;
+    
+    /* Muted Pastel Semantic Palette */
+    --color-pastel-red-bg: #2a1215;
+    --color-pastel-red-fg: #ff8585;
+    --color-pastel-blue-bg: #0d2137;
+    --color-pastel-blue-fg: #60a5fa;
+    --color-pastel-green-bg: #0f2416;
+    --color-pastel-green-fg: #4ade80;
+    --color-pastel-yellow-bg: #2c250e;
+    --color-pastel-yellow-fg: #facc15;
+
+    /* Shadows (Ultra-Diffuse, Low Opacity) */
+    --shadow-diffuse-sm: 0 2px 8px rgba(0, 0, 0, 0.4);
+    --shadow-diffuse-md: 0 8px 24px rgba(0, 0, 0, 0.5);
+    --shadow-diffuse-lg: 0 16px 48px rgba(0, 0, 0, 0.6);
+    --shadow-diffuse-xl: 0 24px 64px -12px rgba(0, 0, 0, 0.7);
+    
+    /* Double-Bezel Nested Highlights */
+    --shadow-bezel-inner: inset 0 1px 0 rgba(255, 255, 255, 0.08), inset 0 -1px 0 rgba(0, 0, 0, 0.5);
+    --shadow-bezel-dark-inner: inset 0 1px 0 rgba(255, 255, 255, 0.08), inset 0 -1px 0 rgba(0, 0, 0, 0.5);
+
+    /* Animation Timings */
+    --ease-apple: cubic-bezier(0.16, 1, 0.3, 1);
+    --ease-spring-snappy: cubic-bezier(0.34, 1.56, 0.64, 1);
+    --ease-fluid-slide: cubic-bezier(0.86, 0, 0.07, 1);
+    --duration-snappy: 200ms;
+    --duration-standard: 400ms;
+    --duration-cinematic: 800ms;
+  }
+
+  .dark {
+    /* Dark Mode Overrides (Same deep values for consistency) */
+    --color-background-bone: #09090b;
+    --color-background-pure: #09090b;
+    --color-surface-card: #111113;
+    --color-border-crisp: #1d1d20;
+    --color-border-hover: #3B82F6;
+
+    --color-neutral-primary: #f5f5f5;
+    --color-neutral-secondary: #a1a1aa;
+    --color-neutral-tertiary: #71717a;
+    --color-neutral-offblack: #111113;
+
+    --shadow-diffuse-sm: 0 2px 8px rgba(0, 0, 0, 0.4);
+    --shadow-diffuse-md: 0 8px 24px rgba(0, 0, 0, 0.5);
+    --shadow-diffuse-lg: 0 16px 48px rgba(0, 0, 0, 0.6);
+    --shadow-diffuse-xl: 0 24px 64px -12px rgba(0, 0, 0, 0.7);
+  }
+
+  body {
+    background-color: var(--color-background-bone);
+    color: var(--color-neutral-primary);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer utilities {
+  .liquid-refraction {
+    backdrop-filter: blur(24px);
+    border: 1px solid var(--color-border-crisp);
+    box-shadow: var(--shadow-bezel-inner), var(--shadow-diffuse-md);
+  }
+
+  .dark .liquid-refraction {
+    box-shadow: var(--shadow-bezel-dark-inner), var(--shadow-diffuse-md);
+  }
+
+  .double-bezel-outer {
+    padding: 6px;
+    background: rgba(0, 0, 0, 0.02);
+    border: 1px solid var(--color-border-crisp);
+    border-radius: 40px;
+  }
+
+  .dark .double-bezel-outer {
+    background: rgba(255, 255, 255, 0.01);
+  }
+
+  .double-bezel-inner {
+    border-radius: 34px;
+    background: var(--color-background-pure);
+    box-shadow: var(--shadow-bezel-inner);
+  }
+
+  .dark .double-bezel-inner {
+    background: var(--color-surface-card);
+    box-shadow: var(--shadow-bezel-dark-inner);
+  }
+
+  .accelerate-compositing {
+    will-change: transform, opacity;
+    transform: translate3d(0, 0, 0);
+    backface-visibility: hidden;
+  }
+}
