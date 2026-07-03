@@ -598,3 +598,202 @@ CREATE OR REPLACE FUNCTION public.deduct_credits_atomic(
     p_tenant_id UUID,
     p_user_id UUID,
     p_amount NUMERIC,
+    p_description TEXT
+) RETURNS NUMERIC AS $$
+DECLARE
+    v_current_balance NUMERIC;
+    v_next_balance NUMERIC;
+BEGIN
+    -- Check caller identity: only service_role or postgres is permitted to execute this function
+    IF COALESCE(current_setting('role', true), '') NOT IN ('service_role', 'postgres') THEN
+        RAISE EXCEPTION 'Access denied. Only service_role can call this function.';
+    END IF;
+
+    -- Select for update to lock the billing credits row
+    SELECT balance INTO v_current_balance
+    FROM public.billing_credits
+    WHERE tenant_id = p_tenant_id
+    FOR UPDATE;
+
+    IF v_current_balance IS NULL THEN
+        RAISE EXCEPTION 'Workspace billing credits record not found';
+    END IF;
+
+    IF v_current_balance < p_amount THEN
+        RAISE EXCEPTION 'Insufficient rendering credits balance';
+    END IF;
+
+    v_next_balance := v_current_balance - p_amount;
+
+    UPDATE public.billing_credits
+    SET balance = v_next_balance,
+        used = used + p_amount,
+        updated_at = NOW()
+    WHERE tenant_id = p_tenant_id;
+
+    RETURN v_next_balance;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- Revoke public execution rights on the SECURITY DEFINER function
+REVOKE EXECUTE ON FUNCTION public.deduct_credits_atomic(UUID, UUID, NUMERIC, TEXT) FROM PUBLIC;
+
+-- Grant execution rights explicitly to service_role and postgres roles
+GRANT EXECUTE ON FUNCTION public.deduct_credits_atomic(UUID, UUID, NUMERIC, TEXT) TO service_role;
+GRANT EXECUTE ON FUNCTION public.deduct_credits_atomic(UUID, UUID, NUMERIC, TEXT) TO postgres;
+
+-- Transactional deduction function (duplicate/equivalent implementation with standard locks)
+CREATE OR REPLACE FUNCTION public.deduct_credits_transactional(
+    p_tenant_id UUID,
+    p_user_id UUID,
+    p_amount NUMERIC,
+    p_description TEXT
+) RETURNS NUMERIC AS $$
+DECLARE
+    v_current_balance NUMERIC;
+    v_next_balance NUMERIC;
+BEGIN
+    -- Check caller identity: only service_role or postgres is permitted to execute this function
+    IF COALESCE(current_setting('role', true), '') NOT IN ('service_role', 'postgres') THEN
+        RAISE EXCEPTION 'Access denied. Only service_role can call this function.';
+    END IF;
+
+    -- Select for update to lock the billing credits row
+    SELECT balance INTO v_current_balance
+    FROM public.billing_credits
+    WHERE tenant_id = p_tenant_id
+    FOR UPDATE;
+
+    IF v_current_balance IS NULL THEN
+        RAISE EXCEPTION 'Workspace billing credits record not found';
+    END IF;
+
+    IF v_current_balance < p_amount THEN
+        RAISE EXCEPTION 'Insufficient rendering credits balance';
+    END IF;
+
+    v_next_balance := v_current_balance - p_amount;
+
+    UPDATE public.billing_credits
+    SET balance = v_next_balance,
+        used = used + p_amount,
+        updated_at = NOW()
+    WHERE tenant_id = p_tenant_id;
+
+    RETURN v_next_balance;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- Revoke and Grant execution rights for the transactional deduction function
+REVOKE EXECUTE ON FUNCTION public.deduct_credits_transactional(UUID, UUID, NUMERIC, TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.deduct_credits_transactional(UUID, UUID, NUMERIC, TEXT) TO service_role;
+GRANT EXECUTE ON FUNCTION public.deduct_credits_transactional(UUID, UUID, NUMERIC, TEXT) TO postgres;
+
+-- Atomic Upgrade & Demotion Function (Database RPC)
+CREATE OR REPLACE FUNCTION public.fn_update_credits_allowance(
+    p_tenant_id UUID,
+    p_user_id UUID,
+    p_allowance NUMERIC
+) RETURNS VOID AS $$
+BEGIN
+    INSERT INTO public.billing_credits (tenant_id, user_id, balance, recurring_allowance, one_time_allowance, last_reset_at, updated_at)
+    VALUES (p_tenant_id, p_user_id, p_allowance, p_allowance, 0, NOW(), NOW())
+    ON CONFLICT (tenant_id) DO UPDATE
+    SET balance = p_allowance + LEAST(billing_credits.one_time_allowance, billing_credits.balance),
+        recurring_allowance = p_allowance,
+        updated_at = NOW();
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- Revoke and Grant execution rights for fn_update_credits_allowance
+REVOKE EXECUTE ON FUNCTION public.fn_update_credits_allowance(UUID, UUID, NUMERIC) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.fn_update_credits_allowance(UUID, UUID, NUMERIC) TO service_role;
+GRANT EXECUTE ON FUNCTION public.fn_update_credits_allowance(UUID, UUID, NUMERIC) TO postgres;
+
+-- 11. Daily Credits Allocation function & trigger
+CREATE OR REPLACE FUNCTION public.fn_allocate_daily_credits()
+RETURNS TRIGGER AS $$
+DECLARE
+    v_last_reset TIMESTAMPTZ;
+    v_rec RECORD;
+BEGIN
+    -- Only proceed if last_login is being updated to a non-null value
+    IF NEW.last_login IS NULL THEN
+        RETURN NEW;
+    END IF;
+
+    -- Fetch the billing credits record for this tenant
+    SELECT id, last_reset_at, recurring_allowance, one_time_allowance, balance INTO v_rec
+    FROM public.billing_credits
+    WHERE tenant_id = NEW.tenant_id;
+
+    IF FOUND THEN
+        -- Check if the last reset was on a previous calendar day (in UTC)
+        IF v_rec.last_reset_at IS NULL OR DATE_TRUNC('day', NEW.last_login) > DATE_TRUNC('day', v_rec.last_reset_at) THEN
+            -- Reset balance to recurring_allowance + LEAST(one_time_allowance, balance)
+            UPDATE public.billing_credits
+            SET one_time_allowance = LEAST(one_time_allowance, balance),
+                balance = recurring_allowance + LEAST(one_time_allowance, balance),
+                used = 0,
+                last_reset_at = NEW.last_login,
+                updated_at = NOW()
+            WHERE id = v_rec.id;
+        END IF;
+    END IF;
+
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- Bind Daily Credits Allocation trigger
+CREATE OR REPLACE TRIGGER tr_allocate_daily_credits
+    AFTER UPDATE OF last_login ON public.users_private
+    FOR EACH ROW
+    EXECUTE FUNCTION public.fn_allocate_daily_credits();
+
+-- Prevent direct client role updates on public.users_public
+CREATE OR REPLACE FUNCTION public.fn_prevent_profile_role_update()
+RETURNS TRIGGER AS $$
+BEGIN
+    IF NEW.role IS DISTINCT FROM OLD.role AND COALESCE(current_setting('role', true), '') NOT IN ('service_role', 'postgres') THEN
+        RAISE EXCEPTION 'Access denied. You cannot modify the role field directly.';
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+CREATE OR REPLACE TRIGGER tr_prevent_profile_role_update
+    BEFORE UPDATE OF role ON public.users_public
+    FOR EACH ROW
+    EXECUTE FUNCTION public.fn_prevent_profile_role_update();
+
+-- Seed default global text presets
+INSERT INTO public.text_presets (id, tenant_id, name, font_family, font_size, fill_color, align, effects_json)
+VALUES (
+    '71e19487-17eb-44c1-924c-097d4cfbda48', -- Static UUID
+    NULL,                                  -- NULL indicates a global system preset
+    'Fluid Ink Wave',
+    'Outfit',
+    72,
+    '#18181B',
+    'center',
+    '{"effect": "chroma_shift", "effect_color": "#3B82F6", "fluid_color": "#18181B", "glow_color": "#3B82F6", "glow_radius": 15.0, "speed": 0.8, "flow_direction": 0.0}'::jsonb
+) ON CONFLICT (id) DO NOTHING;
+
+-- Seed default global templates
+INSERT INTO public.templates (id, tenant_id, title, description, width, height, aspect_ratio, is_public, showcase_on_landing, category, settings, canvas_json)
+VALUES (
+    '8c9c0c1b-f728-4ad0-bb2e-744043b44b82',
+    NULL,
+    'Plasma Vortex Charge',
+    'High energy animated plasma vortex banner with vibrant purple and cyan flows.',
+    1920,
+    1080,
+    '16:9',
+    TRUE,
+    TRUE,
+    'YouTube Banner',
+    '{"roughness": 0.05, "metalness": 0.8, "opacity": 0.9, "ior": 1.45}'::jsonb,
+    '{"layers": [{"id": "bg-1", "type": "shape", "name": "Vortex Backdrop", "x": 0, "y": 0, "width": 1920, "height": 1080, "rotation": 0, "opacity": 1.0, "zIndex": 0, "locked": true, "visible": true, "properties": {"shape": "rect", "fill": "#0f051d"}}, {"id": "text-1", "type": "text", "name": "Plasma Vortex", "x": 460, "y": 440, "width": 1000, "height": 100, "rotation": 0, "opacity": 1.0, "zIndex": 1, "locked": false, "visible": true, "properties": {"textContent": "Plasma Vortex", "textFont": "Outfit", "fontSize": 100, "fontColor": "#ffffff", "letterSpacing": 2, "textEffect": "neon_glow", "effectColor": "#ec4899", "textAnimation": "organic_plasma", "animationConfig": {"speed": 1.2}, "fontWeight": "bold", "align": "center"}}], "background": {"type": "image", "url": "/assets/dark_sky_background.png", "color": "#0f051d", "animated": true, "brightness": 1.0, "contrast": 1.0, "saturation": 1.0, "hue": 0, "blur": 0, "grayscale": 0, "sepia": 0, "opacity": 1.0, "invert": 0, "speed": 1.0}, "version": "1.0.0"}'::jsonb
+) ON CONFLICT (id) DO NOTHING;
+
