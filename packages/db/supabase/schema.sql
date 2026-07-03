@@ -209,3 +209,192 @@ CREATE TABLE public.processed_webhook_events (
 );
 
 COMMENT ON TABLE public.processed_webhook_events IS 'Ledger auditing Stripe event IDs to guarantee webhook idempotency.';
+
+-- -------------------------------------------------------------
+-- Performance Optimizations: Indexes (Exhaustive Definitions)
+-- -------------------------------------------------------------
+
+-- Indexes for public profiles
+CREATE INDEX idx_users_public_tenant ON public.users_public(tenant_id);
+CREATE INDEX idx_users_public_discord ON public.users_public(discord_id) WHERE discord_id IS NOT NULL;
+CREATE INDEX idx_users_public_username_lower ON public.users_public (LOWER(username));
+
+-- Indexes for private customer keys
+CREATE INDEX idx_users_private_stripe ON public.users_private(stripe_customer_id) WHERE stripe_customer_id IS NOT NULL;
+
+-- Composite indexes on tenant tables with tenant_id leading
+CREATE INDEX idx_templates_tenant_created ON public.templates(tenant_id, created_at DESC);
+CREATE INDEX idx_templates_tenant_public ON public.templates(tenant_id) WHERE is_public = TRUE;
+CREATE INDEX idx_templates_canvas_gin ON public.templates USING gin (canvas_json);
+CREATE INDEX idx_templates_category ON public.templates(category) WHERE category IS NOT NULL;
+
+-- Indexes for font styling overrides
+CREATE INDEX idx_text_presets_tenant_name ON public.text_presets(tenant_id, name);
+
+-- Indexes for typography library
+CREATE INDEX idx_fonts_tenant_family ON public.fonts(tenant_id, family);
+CREATE INDEX idx_fonts_global ON public.fonts(family) WHERE tenant_id IS NULL;
+
+-- Indexes for billing tracking
+CREATE INDEX idx_subscriptions_tenant ON public.subscriptions(tenant_id);
+CREATE INDEX idx_subscriptions_status ON public.subscriptions(status);
+CREATE INDEX idx_billing_credits_tenant ON public.billing_credits(tenant_id);
+CREATE INDEX idx_billing_credits_balance ON public.billing_credits(balance);
+
+-- -------------------------------------------------------------
+-- Common Trigger Functions
+-- -------------------------------------------------------------
+
+-- Update Updated At Timestamp Function
+CREATE OR REPLACE FUNCTION public.fn_update_timestamp()
+RETURNS TRIGGER AS $$
+BEGIN
+    NEW.updated_at = NOW();
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+-- Apply Updated At triggers to tables
+CREATE TRIGGER tr_tenants_timestamp BEFORE UPDATE ON public.tenants FOR EACH ROW EXECUTE FUNCTION public.fn_update_timestamp();
+CREATE TRIGGER tr_users_public_timestamp BEFORE UPDATE ON public.users_public FOR EACH ROW EXECUTE FUNCTION public.fn_update_timestamp();
+CREATE TRIGGER tr_users_private_timestamp BEFORE UPDATE ON public.users_private FOR EACH ROW EXECUTE FUNCTION public.fn_update_timestamp();
+CREATE TRIGGER tr_templates_timestamp BEFORE UPDATE ON public.templates FOR EACH ROW EXECUTE FUNCTION public.fn_update_timestamp();
+CREATE TRIGGER tr_text_presets_timestamp BEFORE UPDATE ON public.text_presets FOR EACH ROW EXECUTE FUNCTION public.fn_update_timestamp();
+CREATE TRIGGER tr_fonts_timestamp BEFORE UPDATE ON public.fonts FOR EACH ROW EXECUTE FUNCTION public.fn_update_timestamp();
+CREATE TRIGGER tr_subscriptions_timestamp BEFORE UPDATE ON public.subscriptions FOR EACH ROW EXECUTE FUNCTION public.fn_update_timestamp();
+CREATE TRIGGER tr_billing_credits_timestamp BEFORE UPDATE ON public.billing_credits FOR EACH ROW EXECUTE FUNCTION public.fn_update_timestamp();
+
+-- -------------------------------------------------------------
+-- Auth Trigger & Automations
+-- Description: Automates provisioning of tenants and profile synchronization when users register in auth.users.
+-- -------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.fn_handle_new_user_registration()
+RETURNS TRIGGER AS $$
+DECLARE
+    v_tenant_id UUID;
+    v_clean_username VARCHAR(30);
+    v_base_username VARCHAR(30);
+    v_counter INTEGER := 1;
+BEGIN
+    -- Extract initial display handle from email
+    v_base_username := SUBSTRING(NEW.email FROM '^[A-Za-z0-9\_]+');
+    IF v_base_username IS NULL OR char_length(v_base_username) < 3 THEN
+        v_base_username := 'user_' || SUBSTRING(uuid_generate_v4()::text FROM 1 FOR 8);
+    END IF;
+    
+    v_clean_username := LOWER(v_base_username);
+    
+    -- Deduplicate handles
+    WHILE EXISTS (SELECT 1 FROM public.usernames WHERE username = v_clean_username) LOOP
+        v_clean_username := LOWER(SUBSTRING(v_base_username FROM 1 FOR 25) || v_counter::text);
+        v_counter := v_counter + 1;
+    END LOOP;
+
+    -- Provision default Tenant record
+    INSERT INTO public.tenants (name, slug)
+    VALUES (
+        COALESCE(NEW.raw_user_meta_data->>'full_name', v_clean_username || ' Organization'),
+        v_clean_username || '-workspace'
+    )
+    RETURNING id INTO v_tenant_id;
+
+    -- Register Username reservation
+    INSERT INTO public.usernames (username, user_id, reserved)
+    VALUES (v_clean_username, NEW.id, FALSE);
+
+    -- Setup Public user context
+    INSERT INTO public.users_public (id, tenant_id, username, display_name, avatar_url, role)
+    VALUES (
+        NEW.id,
+        v_tenant_id,
+        v_clean_username,
+        COALESCE(NEW.raw_user_meta_data->>'full_name', v_clean_username),
+        COALESCE(NEW.raw_user_meta_data->>'avatar_url', ''),
+        'user'
+    );
+
+    -- Setup Private billing and settings workspace
+    INSERT INTO public.users_private (id, tenant_id, email, phone, is_admin, preferences)
+    VALUES (
+        NEW.id,
+        v_tenant_id,
+        NEW.email,
+        NEW.phone,
+        FALSE,
+        '{"theme": "dark", "notifications": {"email": true, "push": false}}'::jsonb
+    );
+
+    -- Allocate registration credit balances
+    INSERT INTO public.billing_credits (tenant_id, user_id, balance, allocated, used, recurring_allowance, one_time_allowance)
+    VALUES (
+        v_tenant_id,
+        NEW.id,
+        50.0000, -- 50 startup bonus credits
+        50.0000,
+        0.0000,
+        50.0000,
+        0.0000
+    );
+
+    RETURN NEW;
+EXCEPTION
+    WHEN OTHERS THEN
+        RAISE EXCEPTION 'User initialization failed for email %: %', NEW.email, SQLERRM;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- Bind User Registration Trigger
+CREATE OR REPLACE TRIGGER tr_auth_user_created
+    AFTER INSERT ON auth.users
+    FOR EACH ROW EXECUTE FUNCTION public.fn_handle_new_user_registration();
+
+-- -------------------------------------------------------------
+-- Row-Level Security Rules (Exhaustive Mapping)
+-- -------------------------------------------------------------
+
+-- Helper function to resolve tenant ID from JWT claims or session
+CREATE OR REPLACE FUNCTION public.get_jwt_tenant_id()
+RETURNS UUID AS $$
+DECLARE
+    v_tenant_id TEXT;
+BEGIN
+    -- 1. Check JWT app_metadata
+    v_tenant_id := auth.jwt() -> 'app_metadata' ->> 'tenant_id';
+    
+    -- 2. Check JWT user_metadata
+    IF v_tenant_id IS NULL OR v_tenant_id = '' THEN
+        v_tenant_id := auth.jwt() -> 'user_metadata' ->> 'tenant_id';
+    END IF;
+    
+    -- 3. Check JWT root claim
+    IF v_tenant_id IS NULL OR v_tenant_id = '' THEN
+        v_tenant_id := auth.jwt() ->> 'tenant_id';
+    END IF;
+    
+    -- 4. Session fallback
+    IF v_tenant_id IS NULL OR v_tenant_id = '' THEN
+        v_tenant_id := current_setting('app.current_tenant_id', true);
+    END IF;
+    
+    IF v_tenant_id IS NULL OR v_tenant_id = '' THEN
+        RETURN NULL;
+    END IF;
+    
+    RETURN v_tenant_id::uuid;
+EXCEPTION
+    WHEN OTHERS THEN
+        RETURN NULL;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- Force RLS validation rules
+ALTER TABLE public.tenants ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.users_public ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.users_private ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.usernames ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.templates ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.text_presets ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.fonts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.subscriptions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.billing_credits ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.processed_webhook_events ENABLE ROW LEVEL SECURITY;
