@@ -203,3 +203,53 @@ model Font {
   @@index([family], map: "idx_fonts_global")
   @@map("fonts")
 }
+
+model Subscription {
+  id                   String             @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  tenantId             String             @unique @map("tenant_id") @db.Uuid
+  userId               String             @map("user_id") @db.Uuid
+  stripeSubscriptionId String             @unique @map("stripe_subscription_id") @db.VarChar(255)
+  status               SubscriptionStatus @default(TRIALING)
+  priceId              String             @map("price_id") @db.VarChar(255)
+  quantity             Int                @default(1)
+  cancelAtPeriodEnd    Boolean            @default(false) @map("cancel_at_period_end")
+  currentPeriodStart   DateTime           @map("current_period_start") @db.Timestamptz
+  currentPeriodEnd     DateTime           @map("current_period_end") @db.Timestamptz
+  createdAt            DateTime           @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt            DateTime           @default(now()) @map("updated_at") @db.Timestamptz
+
+  tenant Tenant      @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  user   UsersPublic @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([tenantId], map: "idx_subscriptions_tenant")
+  @@index([status], map: "idx_subscriptions_status")
+  @@map("subscriptions")
+}
+
+model BillingCredit {
+  id                 String   @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  tenantId           String   @unique @map("tenant_id") @db.Uuid
+  userId             String   @map("user_id") @db.Uuid
+  balance            Decimal  @default(100.0000) @db.Decimal(12, 4)
+  allocated          Decimal  @default(100.0000) @db.Decimal(12, 4)
+  used               Decimal  @default(0.0000) @db.Decimal(12, 4)
+  recurringAllowance Decimal  @default(100.0000) @map("recurring_allowance") @db.Decimal(12, 4)
+  oneTimeAllowance   Decimal  @default(0.0000) @map("one_time_allowance") @db.Decimal(12, 4)
+  lastResetAt        DateTime @default(now()) @map("last_reset_at") @db.Timestamptz
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime @default(now()) @map("updated_at") @db.Timestamptz
+
+  tenant Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   UsersPublic @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([tenantId], map: "idx_billing_credits_tenant")
+  @@index([balance], map: "idx_billing_credits_balance")
+  @@map("billing_credits")
+}
+
+model ProcessedWebhookEvent {
+  id          String   @id @db.VarChar(255)
+  processedAt DateTime @default(now()) @map("processed_at") @db.Timestamptz
+
+  @@map("processed_webhook_events")
+}
