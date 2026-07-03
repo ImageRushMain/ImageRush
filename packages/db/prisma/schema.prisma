@@ -1,0 +1,112 @@
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum AppRole {
+  USER        @map("user")
+  MODERATOR   @map("moderator")
+  ADMIN       @map("admin")
+  SUPER_ADMIN @map("super_admin")
+
+  @@map("app_role")
+}
+
+enum SubscriptionStatus {
+  ACTIVE   @map("active")
+  TRIALING @map("trialing")
+  PAST_DUE @map("past_due")
+  CANCELED @map("canceled")
+  UNPAID   @map("unpaid")
+  PAUSED   @map("paused")
+
+  @@map("subscription_status_enum")
+}
+
+enum FontSource {
+  GOOGLE @map("google")
+  CUSTOM @map("custom")
+  SYSTEM @map("system")
+
+  @@map("font_source_enum")
+}
+
+enum VisibilityTier {
+  ALL     @map("all")
+  PREMIUM @map("premium")
+
+  @@map("visibility_tier_enum")
+}
+
+
+model Tenant {
+  id        String    @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  name      String    @db.VarChar(255)
+  slug      String    @unique @db.VarChar(255)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime  @default(now()) @map("updated_at") @db.Timestamptz
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz
+
+  usersPublic  UsersPublic[]
+  usersPrivate UsersPrivate[]
+  templates    Template[]
+  textPresets  TextPreset[]
+  fonts        Font[]
+  subscription Subscription?
+  credit       BillingCredit?
+
+  @@map("tenants")
+}
+
+model UsersPublic {
+  id           String   @id @db.Uuid
+  tenantId     String   @map("tenant_id") @db.Uuid
+  username     String   @unique @db.VarChar(30)
+  displayName  String   @default("") @map("display_name") @db.VarChar(100)
+  avatarUrl    String   @default("") @map("avatar_url") @db.Text
+  bio          String   @default("") @db.VarChar(250)
+  role         AppRole  @default(USER)
+  discordId    String?  @map("discord_id") @db.VarChar(50)
+  customDomain String?  @unique @map("custom_domain") @db.VarChar(255)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime @default(now()) @map("updated_at") @db.Timestamptz
+
+  tenant           Tenant          @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  usernameRec      Username?
+  userPrivate      UsersPrivate?
+  templatesCreated Template[]      @relation("CreatedTemplates")
+  templatesUpdated Template[]      @relation("UpdatedTemplates")
+  subscriptions    Subscription[]
+  credits          BillingCredit[]
+
+  @@index([tenantId], map: "idx_users_public_tenant")
+  @@index([discordId], map: "idx_users_public_discord")
+  @@index([username], map: "idx_users_public_username_lower")
+  @@map("users_public")
+}
+
+model UsersPrivate {
+  id               String    @id @db.Uuid
+  tenantId         String    @map("tenant_id") @db.Uuid
+  email            String?   @unique @db.VarChar(255)
+  phone            String?   @db.VarChar(30)
+  stripeCustomerId String?   @unique @map("stripe_customer_id") @db.VarChar(100)
+  isAdmin          Boolean   @default(false) @map("is_admin")
+  role             String    @default("free") @db.VarChar(50)
+  preferences      Json      @default("{}") @db.JsonB
+  ipAddress        String?   @map("ip_address") @db.Inet
+  lastLogin        DateTime? @map("last_login") @db.Timestamptz
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime  @default(now()) @map("updated_at") @db.Timestamptz
+
+  userPublic UsersPublic @relation(fields: [id], references: [id], onDelete: Cascade)
+  tenant     Tenant      @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@index([stripeCustomerId], map: "idx_users_private_stripe")
+  @@map("users_private")
+}
