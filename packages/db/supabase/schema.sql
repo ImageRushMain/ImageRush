@@ -398,3 +398,203 @@ ALTER TABLE public.fonts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.subscriptions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.billing_credits ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.processed_webhook_events ENABLE ROW LEVEL SECURITY;
+
+-- 1. Tenants security rules
+CREATE POLICY tenant_select_policy ON public.tenants
+    FOR SELECT
+    USING (id = public.get_jwt_tenant_id());
+
+CREATE POLICY tenant_update_policy ON public.tenants
+    FOR UPDATE
+    USING (id = public.get_jwt_tenant_id())
+    WITH CHECK (id = public.get_jwt_tenant_id());
+
+-- 2. Users Public security rules
+CREATE POLICY users_public_select ON public.users_public
+    FOR SELECT
+    USING (TRUE); -- Profiles are publicly readable
+
+CREATE POLICY users_public_write ON public.users_public
+    FOR ALL
+    USING (id = auth.uid())
+    WITH CHECK (id = auth.uid());
+
+-- 3. Users Private security rules
+DROP POLICY IF EXISTS users_private_all ON public.users_private;
+
+CREATE POLICY users_private_select ON public.users_private
+    FOR SELECT
+    USING (id = auth.uid());
+
+CREATE POLICY users_private_insert ON public.users_private
+    FOR INSERT
+    WITH CHECK (id = auth.uid() AND tenant_id = public.get_jwt_tenant_id());
+
+CREATE POLICY users_private_update ON public.users_private
+    FOR UPDATE
+    USING (
+        current_setting('role', true) IN ('service_role', 'postgres')
+        OR current_user IN ('service_role', 'postgres', 'supabase_admin')
+        OR (
+            auth.uid() IS NOT NULL
+            AND EXISTS (
+                SELECT 1 FROM public.users_public
+                WHERE users_public.id = auth.uid() AND users_public.role = 'admin'
+            )
+        )
+    );
+
+CREATE POLICY users_private_delete ON public.users_private
+    FOR DELETE
+    USING (
+        current_setting('role', true) IN ('service_role', 'postgres')
+        OR current_user IN ('service_role', 'postgres', 'supabase_admin')
+        OR (
+            auth.uid() IS NOT NULL
+            AND EXISTS (
+                SELECT 1 FROM public.users_public
+                WHERE users_public.id = auth.uid() AND users_public.role = 'admin'
+            )
+        )
+    );
+
+-- 4. Usernames database rules
+CREATE POLICY usernames_select ON public.usernames
+    FOR SELECT
+    USING (TRUE); -- Anyone can check availability
+
+CREATE POLICY usernames_write ON public.usernames
+    FOR ALL
+    USING (user_id = auth.uid())
+    WITH CHECK (user_id = auth.uid());
+
+-- 5. Templates security rules
+CREATE POLICY templates_select_rule ON public.templates
+    FOR SELECT
+    USING (
+        tenant_id = public.get_jwt_tenant_id()
+        OR is_public = TRUE
+    );
+
+DROP POLICY IF EXISTS templates_insert_rule ON public.templates;
+CREATE POLICY templates_insert_rule ON public.templates
+    FOR INSERT
+    WITH CHECK (
+        (tenant_id = public.get_jwt_tenant_id() AND (created_by = auth.uid() OR created_by IS NULL))
+        OR (
+            tenant_id IS NULL
+            AND auth.uid() IS NOT NULL
+            AND EXISTS (
+                SELECT 1 FROM public.users_public
+                WHERE id = auth.uid() AND role IN ('admin', 'super_admin')
+            )
+        )
+    );
+
+DROP POLICY IF EXISTS templates_update_rule ON public.templates;
+CREATE POLICY templates_update_rule ON public.templates
+    FOR UPDATE
+    USING (
+        tenant_id = public.get_jwt_tenant_id()
+        OR (
+            tenant_id IS NULL
+            AND auth.uid() IS NOT NULL
+            AND EXISTS (
+                SELECT 1 FROM public.users_public
+                WHERE id = auth.uid() AND role IN ('admin', 'super_admin')
+            )
+        )
+    )
+    WITH CHECK (
+        tenant_id = public.get_jwt_tenant_id()
+        OR (
+            tenant_id IS NULL
+            AND auth.uid() IS NOT NULL
+            AND EXISTS (
+                SELECT 1 FROM public.users_public
+                WHERE id = auth.uid() AND role IN ('admin', 'super_admin')
+            )
+        )
+    );
+
+DROP POLICY IF EXISTS templates_delete_rule ON public.templates;
+CREATE POLICY templates_delete_rule ON public.templates
+    FOR DELETE
+    USING (
+        tenant_id = public.get_jwt_tenant_id()
+        OR (
+            tenant_id IS NULL
+            AND auth.uid() IS NOT NULL
+            AND EXISTS (
+                SELECT 1 FROM public.users_public
+                WHERE id = auth.uid() AND role IN ('admin', 'super_admin')
+            )
+        )
+    );
+
+-- 6. Text Presets security rules (updated for global/nullable tenant support)
+DROP POLICY IF EXISTS text_presets_all_rule ON public.text_presets;
+
+CREATE POLICY text_presets_select_rule ON public.text_presets
+    FOR SELECT
+    USING (
+        tenant_id IS NULL 
+        OR tenant_id = public.get_jwt_tenant_id()
+    );
+
+DROP POLICY IF EXISTS text_presets_write_rule ON public.text_presets;
+CREATE POLICY text_presets_write_rule ON public.text_presets
+    FOR ALL
+    USING (
+        tenant_id = public.get_jwt_tenant_id()
+        OR (
+            tenant_id IS NULL
+            AND auth.uid() IS NOT NULL
+            AND EXISTS (
+                SELECT 1 FROM public.users_public
+                WHERE id = auth.uid() AND role IN ('admin', 'super_admin')
+            )
+        )
+    )
+    WITH CHECK (
+        tenant_id = public.get_jwt_tenant_id()
+        OR (
+            tenant_id IS NULL
+            AND auth.uid() IS NOT NULL
+            AND EXISTS (
+                SELECT 1 FROM public.users_public
+                WHERE id = auth.uid() AND role IN ('admin', 'super_admin')
+            )
+        )
+    );
+
+-- 7. Fonts security rules
+CREATE POLICY fonts_select_rule ON public.fonts
+    FOR SELECT
+    USING (
+        tenant_id IS NULL 
+        OR tenant_id = public.get_jwt_tenant_id()
+    );
+
+CREATE POLICY fonts_write_rule ON public.fonts
+    FOR ALL
+    USING (tenant_id = public.get_jwt_tenant_id())
+    WITH CHECK (tenant_id = public.get_jwt_tenant_id());
+
+-- 8. Subscriptions security rules
+CREATE POLICY subscriptions_select ON public.subscriptions
+    FOR SELECT
+    USING (tenant_id = public.get_jwt_tenant_id());
+
+-- 9. Billing Credits security rules
+CREATE POLICY billing_credits_select ON public.billing_credits
+    FOR SELECT
+    USING (tenant_id = public.get_jwt_tenant_id());
+
+-- Note: Deductions and allocations are processed by backend or functions executing as SECURITY DEFINER
+
+-- 10. Atomic Credits Deduction Functions (with Row-Level Lock)
+CREATE OR REPLACE FUNCTION public.deduct_credits_atomic(
+    p_tenant_id UUID,
+    p_user_id UUID,
+    p_amount NUMERIC,
