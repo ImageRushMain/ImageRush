@@ -110,3 +110,96 @@ model UsersPrivate {
   @@index([stripeCustomerId], map: "idx_users_private_stripe")
   @@map("users_private")
 }
+
+model Username {
+  username  String   @id @db.VarChar(30)
+  userId    String?  @unique @map("user_id") @db.Uuid
+  reserved  Boolean  @default(false)
+  claimedAt DateTime @default(now()) @map("claimed_at") @db.Timestamptz
+
+  user UsersPublic? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@map("usernames")
+}
+
+model Template {
+  id           String   @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  tenantId     String?  @map("tenant_id") @db.Uuid
+  title        String   @db.VarChar(255)
+  description  String   @default("") @db.Text
+  thumbnailUrl String   @default("") @map("thumbnail_url") @db.Text
+  canvasJson   Json     @default("{\"layers\": [], \"version\": \"1.0.0\"}") @map("canvas_json") @db.JsonB
+  width        Int
+  height       Int
+  aspectRatio  String   @default("16:9") @map("aspect_ratio") @db.VarChar(20)
+  isPublic       Boolean        @default(false) @map("is_public")
+  showcaseOnLanding Boolean     @default(false) @map("showcase_on_landing")
+  category       String?        @db.VarChar(100)
+  visibilityTier VisibilityTier @default(ALL) @map("visibility_tier")
+  settings       Json           @default("{}") @db.JsonB
+  createdBy    String?  @map("created_by") @db.Uuid
+  updatedBy    String?  @map("updated_by") @db.Uuid
+  clonesCount  Int      @default(0) @map("clones_count")
+  viewsCount   Int      @default(0) @map("views_count")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime @default(now()) @map("updated_at") @db.Timestamptz
+
+  tenant  Tenant?      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  creator UsersPublic? @relation("CreatedTemplates", fields: [createdBy], references: [id], onDelete: SetNull)
+  updater UsersPublic? @relation("UpdatedTemplates", fields: [updatedBy], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, createdAt(sort: Desc)], map: "idx_templates_tenant_created")
+  @@index([tenantId], map: "idx_templates_tenant_public")
+  @@index([canvasJson], map: "idx_templates_canvas_gin", type: Gin)
+  @@index([category], map: "idx_templates_category")
+  @@map("templates")
+}
+
+model TextPreset {
+  id            String   @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  tenantId      String?  @map("tenant_id") @db.Uuid
+  name          String   @db.VarChar(100)
+  fontFamily    String   @default("Inter") @map("font_family") @db.VarChar(100)
+  fontSize      Int      @default(32) @map("font_size")
+  fontWeight    String   @default("normal") @map("font_weight") @db.VarChar(20)
+  fontStyle     String   @default("normal") @map("font_style") @db.VarChar(20)
+  fillColor     String   @default("#ffffff") @map("fill_color") @db.VarChar(30)
+  strokeColor   String?  @map("stroke_color") @db.VarChar(30)
+  strokeWidth   Int      @default(0) @map("stroke_width")
+  shadowColor   String?  @map("shadow_color") @db.VarChar(30)
+  shadowBlur    Int      @default(0) @map("shadow_blur")
+  shadowOffsetX Int      @default(0) @map("shadow_offset_x")
+  shadowOffsetY Int      @default(0) @map("shadow_offset_y")
+  letterSpacing Decimal  @default(0.00) @map("letter_spacing") @db.Decimal(4, 2)
+  lineHeight    Decimal  @default(1.20) @map("line_height") @db.Decimal(3, 2)
+  align          String         @default("center") @db.VarChar(20)
+  visibilityTier VisibilityTier @default(ALL) @map("visibility_tier")
+  effectsJson    Json           @default("{}") @map("effects_json") @db.JsonB
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime @default(now()) @map("updated_at") @db.Timestamptz
+
+  tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, name], map: "idx_text_presets_tenant_name")
+  @@map("text_presets")
+}
+
+model Font {
+  id        String     @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  tenantId  String?    @map("tenant_id") @db.Uuid
+  name      String     @db.VarChar(100)
+  family    String     @db.VarChar(100)
+  url       String     @db.Text
+  weight    String     @default("400") @db.VarChar(20)
+  style     String     @default("normal") @db.VarChar(20)
+  source    FontSource @default(GOOGLE)
+  isActive  Boolean    @default(true) @map("is_active")
+  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime   @default(now()) @map("updated_at") @db.Timestamptz
+
+  tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, family], map: "idx_fonts_tenant_family")
+  @@index([family], map: "idx_fonts_global")
+  @@map("fonts")
+}
