@@ -1,0 +1,23 @@
+{
+  "name": "@imagerush/ui",
+  "version": "1.0.0",
+  "private": true,
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "scripts": {
+    "lint": "eslint src/**/*.ts*"
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "clsx": "^2.1.1",
+    "tailwind-merge": "^2.3.0",
+    "lucide-react": "^0.379.0"
+  },
+  "devDependencies": {
+    "@imagerush/tailwind-config": "workspace:*",
+    "@imagerush/typescript-config": "workspace:*",
+    "@types/react": "^18.2.79",
+    "typescript": "^5.4.5"
+  }
+}
