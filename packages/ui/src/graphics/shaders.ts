@@ -198,3 +198,129 @@ void main(void) {
         vec4 edgeTex = texture2D(uSampler, edgeUV);
         
         vec3 textGlow = mix(origColor.rgb, uTrailsColor, 1.0 - origColor.a);
+        float textAlpha = edgeTex.a;
+        
+        finalColor = beamColor + (textGlow * textAlpha) + vec3(starLayer);
+        finalAlpha = max(max(beams * 0.5, textAlpha), starLayer);
+    }
+    currentT += uTrailsDuration;
+    
+    if (uShatterEnabled && t >= currentT && t < currentT + uShatterDuration) {
+        float localT = (t - currentT) / uShatterDuration;
+        
+        // Block-based shatter so text breaks into chunks that scatter in all directions
+        vec2 block = floor(uv * 40.0);
+        float angle = rand(block) * 6.28318;
+        float speed = (rand(block + vec2(1.0)) * 0.5 + 0.5) * localT * 0.3;
+        vec2 scatterDir = vec2(cos(angle), sin(angle));
+        
+        // Slicing effect horizontally
+        float sliceY = 0.5 + sin(uv.x * 10.0) * 0.05;
+        float isSliced = step(sliceY, uv.y);
+        float sliceDir = (isSliced - 0.5) * 2.0;
+        
+        // Explosion burst light in the center
+        float distToCenter = length(uv - center);
+        float burstLight = smoothstep(0.4, 0.0, distToCenter) * smoothstep(0.0, 0.2, localT) * smoothstep(0.8, 0.3, localT);
+        
+        // Shatter UV calculation (subtract offset so pixels move IN the offset direction)
+        vec2 offset = scatterDir * speed + vec2(sliceDir * localT * 0.15, localT * 0.05);
+        vec2 shatterUV = uv - offset;
+        
+        vec4 sColor = texture2D(uSampler, shatterUV);
+        
+        // Fire-like dissolve
+        float dissolveNoise = snoise(shatterUV * 40.0 - uTime * 10.0);
+        float dissolve = smoothstep(localT * 1.5 - 0.2, localT * 1.5 + 0.2, dissolveNoise * 0.5 + 0.5);
+        
+        vec3 shatteredText = mix(uShatterColor, sColor.rgb, dissolve);
+        float shatteredAlpha = sColor.a * dissolve;
+        
+        finalColor = shatteredText + vec3(burstLight * 2.0) + vec3(starLayer);
+        finalAlpha = max(shatteredAlpha, burstLight) + starLayer;
+    }
+    currentT += uShatterDuration;
+    
+    if (uVortexEnabled && t >= currentT && t < currentT + uVortexDuration) {
+        float localT = (t - currentT) / uVortexDuration;
+        
+        // Swirling spherical energy vortex
+        vec2 dir = uv - center;
+        float dist = length(dir);
+        float angle = atan(dir.y, dir.x);
+        
+        // Vortex swirl pulling inward
+        float swirl = sin(angle * 8.0 - dist * 30.0 + uTime * 20.0);
+        float vortexShape = smoothstep(0.5, 0.1, dist) * smoothstep(0.0, 0.2, dist);
+        
+        // Intense energy core
+        float core = smoothstep(0.2, 0.0, dist) * (sin(uTime * 30.0) * 0.2 + 0.8);
+        
+        vec3 vortexColor = mix(uVortexColor * 0.5, vec3(1.0, 0.9, 0.8), core + vortexShape * swirl * 0.5);
+        
+        // Particles pulled into the vortex
+        float pulledStars = stars(uv * (1.0 + localT * 2.0), uTime) * smoothstep(0.6, 0.1, dist);
+        
+        finalColor = vortexColor * (vortexShape + core) + vec3(pulledStars);
+        finalAlpha = min(1.0, vortexShape + core + pulledStars);
+    }
+    currentT += uVortexDuration;
+    
+    if (uRevealEnabled && t >= currentT && t < currentT + uRevealDuration) {
+        float localT = (t - currentT) / uRevealDuration;
+        
+        // Vortex bursts open (Shockwave)
+        vec2 dir = uv - center;
+        float dist = length(dir);
+        float shockwave = smoothstep(localT * 1.5 - 0.1, localT * 1.5, dist) * smoothstep(localT * 1.5 + 0.1, localT * 1.5, dist);
+        
+        // Swirling plasma radiating outwards
+        float angle = atan(dir.y, dir.x);
+        float rays = sin(angle * 12.0 + dist * 10.0 - uTime * 15.0) * 0.5 + 0.5;
+        vec3 rayColor = uRevealColor * rays * smoothstep(1.0, 0.2, dist) * (1.0 - localT);
+        
+        // Text fades in with a massive glow
+        vec4 textColor = texture2D(uSampler, uv);
+        float textReveal = smoothstep(0.1, 0.6, localT);
+        vec3 textGlow = uRevealColor * smoothstep(0.0, 0.8, localT) * (1.0 - localT) * 2.0 * textColor.a;
+        
+        finalColor = vec3(shockwave * 2.0) + rayColor + textGlow + textColor.rgb * textReveal + vec3(starLayer);
+        finalAlpha = max(max(shockwave, rays * (1.0 - localT)), textColor.a * textReveal) + starLayer;
+    }
+    currentT += uRevealDuration;
+    
+    if (totalDuration == 0.0) {
+        finalColor = origColor.rgb;
+        finalAlpha = origColor.a;
+    }
+
+    // Prevent alpha overflow
+    finalAlpha = clamp(finalAlpha, 0.0, 1.0);
+    gl_FragColor = vec4(finalColor * finalAlpha, finalAlpha);
+}
+`;
+
+export const CINEMATIC_GLOW_DEFAULT_UNIFORMS = {
+    uTime: 0.0,
+    uSpeed: 1.0,
+    uGlowColor: [1.0, 0.0, 0.0], // Red default
+    uGlowIntensity: 1.5,
+    uEdgeFringing: 0.2
+};
+
+export const VORTEX_SEQUENCE_DEFAULT_UNIFORMS = {
+    uTime: 0.0,
+    uSpeed: 1.0,
+    uTrailsEnabled: true,
+    uTrailsDuration: 1.0,
+    uTrailsColor: [1.0, 0.0, 0.0],
+    uShatterEnabled: true,
+    uShatterDuration: 1.0,
+    uShatterColor: [1.0, 0.2, 0.2],
+    uVortexEnabled: true,
+    uVortexDuration: 0.5,
+    uVortexColor: [1.0, 0.0, 0.0],
+    uRevealEnabled: true,
+    uRevealDuration: 0.5,
+    uRevealColor: [1.0, 0.0, 0.0]
+};
