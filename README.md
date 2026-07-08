@@ -1,5 +1,4 @@
 <div align="center">
-  <img src="./apps/marketing/public/favicon.ico" alt="ImageRush Logo" width="80" height="80">
   <h1 align="center">ImageRush</h1>
   <p align="center">
     <strong>Premium GPU-Accelerated Graphic Design & Motion Banner SaaS</strong>
