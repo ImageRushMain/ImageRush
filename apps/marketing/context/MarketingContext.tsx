@@ -28,7 +28,7 @@ interface MarketingContextType {
    * Initiates Google OAuth. Resolves on success. Throws an Error whose message
    * is user-facing (e.g. misconfigured credentials, blocked popup, network).
    */
-  signInWithGoogle: () => Promise<void>;
+  signInWithGoogle: (isOnboarding?: boolean) => Promise<void>;
   signOut: () => Promise<void>;
 }
 
@@ -129,7 +129,7 @@ export function MarketingProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  const signInWithGoogle = async () => {
+  const signInWithGoogle = async (isOnboarding = false) => {
     try {
       // Guard against misconfigured credentials — otherwise signInWithOAuth
       // navigates the browser to an invalid URL (e.g. "sk_test_.../auth/...")
@@ -142,10 +142,15 @@ export function MarketingProvider({ children }: { children: React.ReactNode }) {
         );
       }
 
-      // Stash onboarding active flag
+      // Stash onboarding active flag if signing in from onboarding, or clean it up if not
       if (typeof window !== "undefined") {
-        localStorage.setItem("imagerush_onboarding_active", "true");
-        sessionStorage.setItem("imagerush_onboarding_active", "true");
+        if (isOnboarding) {
+          localStorage.setItem("imagerush_onboarding_active", "true");
+          sessionStorage.setItem("imagerush_onboarding_active", "true");
+        } else {
+          localStorage.removeItem("imagerush_onboarding_active");
+          sessionStorage.removeItem("imagerush_onboarding_active");
+        }
       }
 
       const { error } = await supabase.auth.signInWithOAuth({
@@ -189,7 +194,7 @@ export function MarketingProvider({ children }: { children: React.ReactNode }) {
       sessionStorage.removeItem("imagerush_onboarding_active");
     }
 
-    const editorUrl = process.env.NEXT_PUBLIC_EDITOR_URL || "http://localhost:3001";
+    const editorUrl = process.env.NEXT_PUBLIC_EDITOR_URL || (process.env.NODE_ENV === "development" ? "http://localhost:3001" : "https://editor.imagerush.com");
 
     const finalSlug = data.slug;
 

@@ -626,7 +626,7 @@ export function LeftSidebar() {
               <button
                 onClick={() => {
                   setShowUpgradeModal(false);
-                  const marketingUrl = import.meta.env.VITE_MARKETING_URL || "http://localhost:3000";
+                  const marketingUrl = import.meta.env.VITE_MARKETING_URL || (import.meta.env.DEV ? "http://localhost:3000" : "https://imagerush.com");
                   window.location.href = `${marketingUrl}/#pricing`;
                 }}
                 className="flex-1 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white transition-all text-xs font-semibold shadow-md shadow-indigo-500/20"

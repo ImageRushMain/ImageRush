@@ -233,7 +233,7 @@ export function OnboardingModal({ isOpen, onLaunch, onClose }: OnboardingModalPr
                             if (typeof window !== "undefined") {
                               sessionStorage.setItem("imagerush_auth_return_to", window.location.pathname + window.location.search);
                             }
-                            await signInWithGoogle();
+                            await signInWithGoogle(true);
                           } catch (err: any) {
                             // Throws on misconfigured credentials / blocked popup.
                             setError(err?.message || "Google sign-in failed. Please try again.");

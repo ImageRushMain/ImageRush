@@ -621,7 +621,7 @@ function MarketplaceInner() {
     }
 
     // 3. Launch editor workspace
-    const editorUrl = process.env.NEXT_PUBLIC_EDITOR_URL || "http://localhost:3001";
+    const editorUrl = process.env.NEXT_PUBLIC_EDITOR_URL || (process.env.NODE_ENV === "development" ? "http://localhost:3001" : "https://editor.imagerush.com");
 
     // If blank template, load size query params
     if (tpl.id.startsWith("blank-")) {

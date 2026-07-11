@@ -74,7 +74,7 @@ export function TopActionBar() {
   const [publishCategory, setPublishCategory] = useState(templateCategory || "YouTube Thumbnail");
   const [publishVisibility, setPublishVisibility] = useState<"all" | "premium">("all");
 
-  const MARKETING_URL = import.meta.env.VITE_MARKETING_URL || "http://localhost:3000";
+  const MARKETING_URL = import.meta.env.VITE_MARKETING_URL || (import.meta.env.DEV ? "http://localhost:3000" : "https://imagerush.com");
 
   // Zoom number input field handlers with local state buffering to prevent cursor jump/immediate clamping
   const [localZoom, setLocalZoom] = useState(String(Math.round(zoom * 100)));
