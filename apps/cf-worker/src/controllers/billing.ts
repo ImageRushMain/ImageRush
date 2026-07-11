@@ -9,6 +9,9 @@ billingRouter.post("/mock-pay", jwtVerifyMiddleware, async (c) => {
   const userId = c.get("userId");
   const tenantId = c.get("tenantId");
   const { tier, cardDetails } = await c.req.json();
+  if (typeof tier !== "string") {
+    return c.json({ success: false, error: "Tier must be a string value." }, 400);
+  }
 
   const normalizedTier = (tier || "").toLowerCase();
   if (!normalizedTier || !["pro", "ultra"].includes(normalizedTier)) {
@@ -128,15 +131,17 @@ billingRouter.post("/webhooks", async (c) => {
       const userId = subscription.metadata?.user_id;
 
       if (!tenantId || !userId) {
-        throw new Error("Missing tenant_id or user_id in subscription metadata");
+        return c.json({ received: true, note: "Skipped: Missing metadata" }, 200);
       }
 
       // Query database to check if period or price/tier changed
-      const { data: existingSub } = await supabase
+      const { data: existingSub, error: fetchSubError } = await supabase
         .from("subscriptions")
         .select("current_period_start, price_id")
         .eq("stripe_subscription_id", subscription.id)
         .maybeSingle();
+
+      if (fetchSubError) throw fetchSubError;
 
       let shouldUpdateCredits = false;
       const incomingStart = new Date(subscription.current_period_start * 1000).getTime();
@@ -175,7 +180,7 @@ billingRouter.post("/webhooks", async (c) => {
       if (shouldUpdateCredits) {
         // Identify the user's tier based on priceId and status
         let tier = "free";
-        if (status === "active") {
+        if (status === "active" || status === "trialing") {
           if (priceId.includes("pro")) {
             tier = "pro";
           } else if (priceId.includes("ultra")) {
@@ -219,7 +224,7 @@ billingRouter.post("/webhooks", async (c) => {
       const userId = subscription.metadata?.user_id;
 
       if (!tenantId || !userId) {
-        throw new Error("Missing tenant_id or user_id in subscription metadata");
+        return c.json({ received: true, note: "Skipped: Missing metadata" }, 200);
       }
 
       // Upsert subscription record in Supabase

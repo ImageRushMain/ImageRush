@@ -189,11 +189,7 @@ export function MarketingProvider({ children }: { children: React.ReactNode }) {
       sessionStorage.removeItem("imagerush_onboarding_active");
     }
 
-    let editorUrl = process.env.NEXT_PUBLIC_EDITOR_URL;
-    if (!editorUrl && typeof window !== "undefined") {
-      const isLocal = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
-      editorUrl = isLocal ? `http://${window.location.hostname}:3001` : window.location.origin;
-    }
+    const editorUrl = process.env.NEXT_PUBLIC_EDITOR_URL || "http://localhost:3001";
 
     const finalSlug = data.slug;
 

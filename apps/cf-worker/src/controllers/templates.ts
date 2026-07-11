@@ -115,6 +115,13 @@ templatesRouter.post("/", jwtVerifyMiddleware, async (c) => {
     return c.json({ success: false, error: "Missing required template schema parameters" }, 400);
   }
 
+  if (typeof width !== "number" || width < 100 || width > 8192) {
+    return c.json({ success: false, error: "Width must be a number between 100 and 8192." }, 400);
+  }
+  if (typeof height !== "number" || height < 100 || height > 8192) {
+    return c.json({ success: false, error: "Height must be a number between 100 and 8192." }, 400);
+  }
+
   const supabase = createClient(c.env.SUPABASE_URL, c.env.SUPABASE_SERVICE_ROLE_KEY);
   const isPremium = (role === "admin" || role === "super_admin") || await isPremiumTenant(supabase, tenantId);
 
@@ -211,6 +218,13 @@ templatesRouter.put("/:id", jwtVerifyMiddleware, async (c) => {
 
   const body = await c.req.json();
   const { title, description, width, height, aspect_ratio, canvasJson, isPublic } = body;
+
+  if (width !== undefined && (typeof width !== "number" || width < 100 || width > 8192)) {
+    return c.json({ success: false, error: "Width must be a number between 100 and 8192." }, 400);
+  }
+  if (height !== undefined && (typeof height !== "number" || height < 100 || height > 8192)) {
+    return c.json({ success: false, error: "Height must be a number between 100 and 8192." }, 400);
+  }
 
   const supabase = createClient(c.env.SUPABASE_URL, c.env.SUPABASE_SERVICE_ROLE_KEY);
 

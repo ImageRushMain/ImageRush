@@ -42,9 +42,11 @@ const PixiPreviewCard = ({ canvasJson, width, height, capResolution = true }: { 
 
     let app: any;
     let observer: IntersectionObserver;
+    let active = true;
     
     const runPixi = async () => {
       const PIXI = await import("pixi.js");
+      if (!active) return;
       
       // Removed unused hexToRgbArray
 
@@ -116,7 +118,13 @@ const PixiPreviewCard = ({ canvasJson, width, height, capResolution = true }: { 
         });
       } else if (background.type === "image" && background.url) {
         try {
-          const texture = PIXI.Texture.from(background.url);
+          const url = background.url;
+          const isSameOrigin = url.startsWith('/') || (typeof window !== 'undefined' && url.includes(window.location.host));
+          const options = isSameOrigin ? {
+            resourceOptions: { crossOrigin: 'use-credentials' },
+            crossorigin: 'use-credentials'
+          } : undefined;
+          const texture = PIXI.Texture.from(url, options);
           const bgSprite = new PIXI.Sprite(texture);
           bgSprite.width = originalWidth;
           bgSprite.height = originalHeight;
@@ -134,7 +142,12 @@ const PixiPreviewCard = ({ canvasJson, width, height, capResolution = true }: { 
           const url = layer.properties?.url || layer.url;
           if (url) {
             try {
-              const texture = PIXI.Texture.from(url);
+              const isSameOrigin = url.startsWith('/') || (typeof window !== 'undefined' && url.includes(window.location.host));
+              const options = isSameOrigin ? {
+                resourceOptions: { crossOrigin: 'use-credentials' },
+                crossorigin: 'use-credentials'
+              } : undefined;
+              const texture = PIXI.Texture.from(url, options);
               const sprite = new PIXI.Sprite(texture);
               sprite.width = layer.width || originalWidth;
               sprite.height = layer.height || originalHeight;
@@ -289,6 +302,7 @@ const PixiPreviewCard = ({ canvasJson, width, height, capResolution = true }: { 
     runPixi();
 
     return () => {
+      active = false;
       if (observer) observer.disconnect();
       if (app) {
         try {

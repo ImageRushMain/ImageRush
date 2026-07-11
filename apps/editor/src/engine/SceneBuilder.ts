@@ -11,6 +11,16 @@ export function hexToRgbArray(hex: string): [number, number, number] {
   return [r, g, b];
 }
 
+function getTextureWithCORS(url: string): PIXI.Texture {
+  if (!url) return PIXI.Texture.EMPTY;
+  const isSameOrigin = url.startsWith("/") || (typeof window !== "undefined" && url.includes(window.location.host));
+  const options = isSameOrigin ? {
+    resourceOptions: { crossOrigin: "use-credentials" },
+    crossorigin: "use-credentials"
+  } : undefined;
+  return PIXI.Texture.from(url, options);
+}
+
 export class SceneBuilder {
 
 
@@ -58,7 +68,7 @@ export class SceneBuilder {
 
       if (!child) {
         if (el.type === "image" || el.type === "background_image") {
-          const texture = el.properties.url ? PIXI.Texture.from(el.properties.url) : PIXI.Texture.EMPTY;
+          const texture = el.properties.url ? getTextureWithCORS(el.properties.url) : PIXI.Texture.EMPTY;
           const sprite = new PIXI.Sprite(texture);
           sprite.name = el.id;
           child = sprite;
@@ -67,7 +77,7 @@ export class SceneBuilder {
           sprite.name = el.id;
           child = sprite;
         } else if (el.type === "background_pattern") {
-          const texture = el.properties.url ? PIXI.Texture.from(el.properties.url) : PIXI.Texture.WHITE;
+          const texture = el.properties.url ? getTextureWithCORS(el.properties.url) : PIXI.Texture.WHITE;
           const sprite = new PIXI.TilingSprite(texture, el.width, el.height);
           sprite.name = el.id;
           child = sprite;
@@ -107,7 +117,7 @@ export class SceneBuilder {
           if (el.type === "background_image" || el.type === "background_pattern") {
             const appliedUrl = (bg as any)._appliedUrl;
             if (el.properties.url && appliedUrl !== el.properties.url) {
-              bg.texture = PIXI.Texture.from(el.properties.url);
+              bg.texture = getTextureWithCORS(el.properties.url);
               (bg as any)._appliedUrl = el.properties.url;
             }
           }
@@ -156,14 +166,12 @@ export class SceneBuilder {
         } else if (el.type === "image" && child instanceof PIXI.Sprite) {
           const currentUrl = (child.texture as any)?.baseTexture?.resource?.src;
           if (el.properties.url && currentUrl !== el.properties.url) {
-            child.texture = PIXI.Texture.from(el.properties.url);
+            child.texture = getTextureWithCORS(el.properties.url);
           }
           child.width = el.width;
           child.height = el.height;
           child.pivot.set(child.texture.width / 2, child.texture.height / 2);
         } else if (el.type === "text" && child instanceof PIXI.Container) {
-          child.removeChildren().forEach((c) => c.destroy({ children: true, texture: true }));
-
           const props = el.properties || {};
           const content = props.textContent !== undefined ? props.textContent : (props.text || "");
           const font = props.textFont || props.fontFamily || "Arial";
@@ -173,40 +181,50 @@ export class SceneBuilder {
           const effect = props.textEffect || props.shaderEffect || "none";
           const extColor = props.extrusionColor || props.effectColor || "#4f46e5";
           const depth = props.extrusionDepth !== undefined ? props.extrusionDepth : 5;
+          const fontWeight = props.fontWeight || "normal";
+          const align = props.align || "left";
 
-          const baseStyle = new PIXI.TextStyle({
-            fontFamily: font,
-            fontSize: size,
-            fill: fill,
-            fontWeight: props.fontWeight || "normal",
-            align: props.align || "left",
-            letterSpacing: spacing,
-          });
+          const cacheKey = `${content}_${font}_${size}_${fill}_${spacing}_${effect}_${extColor}_${depth}_${fontWeight}_${align}`;
+          const isCached = (child as any)._appliedCacheKey === cacheKey;
 
-          if (effect === "3d_extrude") {
-            const extStyle = new PIXI.TextStyle({
+          if (!isCached) {
+            child.removeChildren().forEach((c) => c.destroy({ children: true, texture: true }));
+
+            const baseStyle = new PIXI.TextStyle({
               fontFamily: font,
               fontSize: size,
-              fill: extColor,
-              fontWeight: props.fontWeight || "normal",
-              align: props.align || "left",
+              fill: fill,
+              fontWeight: fontWeight,
+              align: align,
               letterSpacing: spacing,
             });
 
-            for (let i = depth; i > 0; i--) {
-              const layer = new PIXI.Text(content, extStyle);
-              layer.x = i * 0.7;
-              layer.y = i * 0.7;
-              child.addChild(layer);
+            if (effect === "3d_extrude") {
+              const extStyle = new PIXI.TextStyle({
+                fontFamily: font,
+                fontSize: size,
+                fill: extColor,
+                fontWeight: fontWeight,
+                align: align,
+                letterSpacing: spacing,
+              });
+
+              for (let i = depth; i > 0; i--) {
+                const layer = new PIXI.Text(content, extStyle);
+                layer.x = i * 0.7;
+                layer.y = i * 0.7;
+                child.addChild(layer);
+              }
             }
+
+            const frontText = new PIXI.Text(content, baseStyle);
+            frontText.x = 0;
+            frontText.y = 0;
+            child.addChild(frontText);
+
+            child.pivot.set(frontText.width / 2, frontText.height / 2);
+            (child as any)._appliedCacheKey = cacheKey;
           }
-
-          const frontText = new PIXI.Text(content, baseStyle);
-          frontText.x = 0;
-          frontText.y = 0;
-          child.addChild(frontText);
-
-          child.pivot.set(frontText.width / 2, frontText.height / 2);
 
           const animation = props.textAnimation || "none";
           const elementFilters: PIXI.Filter[] = [];

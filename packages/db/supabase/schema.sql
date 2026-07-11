@@ -80,7 +80,7 @@ COMMENT ON TABLE public.users_private IS 'Private schema repository for secure c
 -- -------------------------------------------------------------
 CREATE TABLE public.usernames (
     username VARCHAR(30) PRIMARY KEY CHECK (char_length(username) >= 3 AND username ~ '^[a-zA-Z0-9\_]+$'),
-    user_id UUID REFERENCES public.users_public(id) ON DELETE SET NULL,
+    user_id UUID UNIQUE REFERENCES public.users_public(id) ON DELETE SET NULL,
     reserved BOOLEAN NOT NULL DEFAULT FALSE,
     claimed_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
 );
@@ -696,10 +696,11 @@ CREATE OR REPLACE FUNCTION public.fn_update_credits_allowance(
     p_allowance NUMERIC
 ) RETURNS VOID AS $$
 BEGIN
-    INSERT INTO public.billing_credits (tenant_id, user_id, balance, recurring_allowance, one_time_allowance, last_reset_at, updated_at)
-    VALUES (p_tenant_id, p_user_id, p_allowance, p_allowance, 0, NOW(), NOW())
+    INSERT INTO public.billing_credits (tenant_id, user_id, balance, allocated, recurring_allowance, one_time_allowance, last_reset_at, updated_at)
+    VALUES (p_tenant_id, p_user_id, p_allowance, p_allowance, p_allowance, 0, NOW(), NOW())
     ON CONFLICT (tenant_id) DO UPDATE
     SET balance = p_allowance + LEAST(billing_credits.one_time_allowance, billing_credits.balance),
+        allocated = p_allowance + LEAST(billing_credits.one_time_allowance, billing_credits.balance),
         recurring_allowance = p_allowance,
         updated_at = NOW();
 END;
@@ -725,7 +726,8 @@ BEGIN
     -- Fetch the billing credits record for this tenant
     SELECT id, last_reset_at, recurring_allowance, one_time_allowance, balance INTO v_rec
     FROM public.billing_credits
-    WHERE tenant_id = NEW.tenant_id;
+    WHERE tenant_id = NEW.tenant_id
+    FOR UPDATE;
 
     IF FOUND THEN
         -- Check if the last reset was on a previous calendar day (in UTC)
@@ -734,6 +736,7 @@ BEGIN
             UPDATE public.billing_credits
             SET one_time_allowance = LEAST(one_time_allowance, balance),
                 balance = recurring_allowance + LEAST(one_time_allowance, balance),
+                allocated = recurring_allowance + LEAST(one_time_allowance, balance),
                 used = 0,
                 last_reset_at = NEW.last_login,
                 updated_at = NOW()
@@ -755,7 +758,9 @@ CREATE OR REPLACE TRIGGER tr_allocate_daily_credits
 CREATE OR REPLACE FUNCTION public.fn_prevent_profile_role_update()
 RETURNS TRIGGER AS $$
 BEGIN
-    IF NEW.role IS DISTINCT FROM OLD.role AND COALESCE(current_setting('role', true), '') NOT IN ('service_role', 'postgres') THEN
+    IF NEW.role IS DISTINCT FROM OLD.role 
+       AND COALESCE(current_setting('role', true), '') NOT IN ('service_role', 'postgres')
+       AND current_user NOT IN ('postgres', 'supabase_admin') THEN
         RAISE EXCEPTION 'Access denied. You cannot modify the role field directly.';
     END IF;
     RETURN NEW;
@@ -796,4 +801,10 @@ VALUES (
     '{"roughness": 0.05, "metalness": 0.8, "opacity": 0.9, "ior": 1.45}'::jsonb,
     '{"layers": [{"id": "bg-1", "type": "shape", "name": "Vortex Backdrop", "x": 0, "y": 0, "width": 1920, "height": 1080, "rotation": 0, "opacity": 1.0, "zIndex": 0, "locked": true, "visible": true, "properties": {"shape": "rect", "fill": "#0f051d"}}, {"id": "text-1", "type": "text", "name": "Plasma Vortex", "x": 460, "y": 440, "width": 1000, "height": 100, "rotation": 0, "opacity": 1.0, "zIndex": 1, "locked": false, "visible": true, "properties": {"textContent": "Plasma Vortex", "textFont": "Outfit", "fontSize": 100, "fontColor": "#ffffff", "letterSpacing": 2, "textEffect": "neon_glow", "effectColor": "#ec4899", "textAnimation": "organic_plasma", "animationConfig": {"speed": 1.2}, "fontWeight": "bold", "align": "center"}}], "background": {"type": "image", "url": "/assets/dark_sky_background.png", "color": "#0f051d", "animated": true, "brightness": 1.0, "contrast": 1.0, "saturation": 1.0, "hue": 0, "blur": 0, "grayscale": 0, "sepia": 0, "opacity": 1.0, "invert": 0, "speed": 1.0}, "version": "1.0.0"}'::jsonb
 ) ON CONFLICT (id) DO NOTHING;
+
+-- Indexes to optimize foreign key lookups and queries
+CREATE INDEX IF NOT EXISTS idx_templates_created_by ON public.templates(created_by) WHERE created_by IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_templates_updated_by ON public.templates(updated_by) WHERE updated_by IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_subscriptions_user ON public.subscriptions(user_id);
+CREATE INDEX IF NOT EXISTS idx_billing_credits_user ON public.billing_credits(user_id);
 

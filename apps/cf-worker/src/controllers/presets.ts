@@ -7,6 +7,10 @@ export const presetsRouter = new Hono<{ Bindings: Env; Variables: Variables }>()
 
 presetsRouter.delete("/:id", jwtVerifyMiddleware, async (c) => {
   const id = c.req.param("id");
+  const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if (!uuidRegex.test(id)) {
+    return c.json({ success: false, error: "Invalid preset ID format. Must be a valid UUID." }, 400);
+  }
   const payload = c.get("jwtPayload");
   const role = payload?.role || payload?.app_metadata?.role;
   const tenantId = c.get("tenantId");

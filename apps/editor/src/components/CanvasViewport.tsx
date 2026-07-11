@@ -5,10 +5,7 @@ import { PixiCanvasEngine } from "../engine/PixiCanvasEngine";
 export function CanvasViewport() {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasContainerRef = useRef<HTMLDivElement>(null);
-  const zoom = useEditorStore((state) => state.zoom);
   const setZoom = useEditorStore((state) => state.setZoom);
-  const panX = useEditorStore((state) => state.panX);
-  const panY = useEditorStore((state) => state.panY);
   const setPan = useEditorStore((state) => state.setPan);
   const canvasWidth = useEditorStore((state) => state.canvasWidth);
   const canvasHeight = useEditorStore((state) => state.canvasHeight);
@@ -68,18 +65,25 @@ export function CanvasViewport() {
   }, [canvasWidth, canvasHeight, setSelectedIds, setZoom, setPan]);
 
   useEffect(() => {
-    const engine = engineRef.current;
-    if (engine && engine.viewportManager && Math.abs(engine.viewportManager.zoom - zoom) > 0.0001) {
-      engine.viewportManager.setZoom(zoom);
-    }
-  }, [zoom]);
-
-  useEffect(() => {
-    const engine = engineRef.current;
-    if (engine && engine.viewportManager && (Math.abs(engine.viewportManager.panX - panX) > 0.0001 || Math.abs(engine.viewportManager.panY - panY) > 0.0001)) {
-      engine.viewportManager.setPan(panX, panY);
-    }
-  }, [panX, panY]);
+    const unsubscribe = useEditorStore.subscribe(
+      (state) => ({ zoom: state.zoom, panX: state.panX, panY: state.panY }),
+      ({ zoom, panX, panY }) => {
+        const engine = engineRef.current;
+        if (!engine || !engine.viewportManager) return;
+        if (Math.abs(engine.viewportManager.zoom - zoom) > 0.0001) {
+          engine.viewportManager.setZoom(zoom);
+        }
+        if (Math.abs(engine.viewportManager.panX - panX) > 0.0001 || Math.abs(engine.viewportManager.panY - panY) > 0.0001) {
+          engine.viewportManager.setPan(panX, panY);
+        }
+      },
+      {
+        fireImmediately: false,
+        equalityFn: (a, b) => a.zoom === b.zoom && a.panX === b.panX && a.panY === b.panY,
+      }
+    );
+    return () => unsubscribe();
+  }, []);
 
   return (
     <div

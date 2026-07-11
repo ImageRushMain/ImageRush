@@ -149,7 +149,10 @@ async function verifyJwtToken(token: string, secret: string): Promise<any> {
   
   // Verify expiration claim
   const currentTime = Math.floor(Date.now() / 1000);
-  if (payload.exp && currentTime >= payload.exp) {
+  if (!payload.exp) {
+    throw new Error("JWT expiration claim is missing.");
+  }
+  if (currentTime >= payload.exp) {
     throw new Error("JWT session has expired.");
   }
 

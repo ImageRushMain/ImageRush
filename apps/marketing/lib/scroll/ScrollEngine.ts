@@ -8,6 +8,7 @@ if (typeof window !== "undefined") {
 
 export class ScrollEngine {
   private lenis?: Lenis;
+  private tickHandler?: (time: number) => void;
 
   constructor() {
     if (typeof window !== "undefined") {
@@ -34,11 +35,12 @@ export class ScrollEngine {
     // Hook Lenis updates into the GSAP scroll system
     this.lenis.on("scroll", ScrollTrigger.update);
 
-    gsap.ticker.add((time) => {
+    this.tickHandler = (time: number) => {
       if (this.lenis) {
         this.lenis.raf(time * 1000);
       }
-    });
+    };
+    gsap.ticker.add(this.tickHandler);
 
     gsap.ticker.lagSmoothing(0);
   }
@@ -48,6 +50,9 @@ export class ScrollEngine {
   }
 
   public destroy(): void {
+    if (this.tickHandler) {
+      gsap.ticker.remove(this.tickHandler);
+    }
     if (this.lenis) {
       this.lenis.destroy();
     }

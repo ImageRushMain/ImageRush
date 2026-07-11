@@ -143,7 +143,7 @@ creditsRouter.post("/deduct", jwtVerifyMiddleware, async (c) => {
   const tenantId = c.get("tenantId");
   const { amount, actionDescription } = await c.req.json();
 
-  if (amount === undefined || typeof amount !== "number" || amount <= 0) {
+  if (amount === undefined || typeof amount !== "number" || Number.isNaN(amount) || amount <= 0) {
     return c.json({ success: false, error: "Invalid deduction credit amount" }, 400);
   }
 

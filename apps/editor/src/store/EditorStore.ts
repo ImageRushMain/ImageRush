@@ -19,6 +19,7 @@ export interface CanvasElement {
 
 export interface HistoryEntry {
   elements: CanvasElement[];
+  selectedIds: string[];
 }
 
 export interface EditorState {
@@ -79,7 +80,7 @@ export const useEditorStore = create<EditorStore>()(
   subscribeWithSelector((set, get) => ({
     elements: [],
     selectedIds: [],
-    history: [{ elements: [] }],
+    history: [{ elements: [], selectedIds: [] }],
     historyIndex: 0,
     zoom: 1.0,
     panX: 0,
@@ -182,22 +183,21 @@ export const useEditorStore = create<EditorStore>()(
     },
 
     setSelectedIds: (ids) => {
-      const lockedIds = get().elements.filter((e) => e.locked).map((e) => e.id);
-      const filteredIds = ids.filter((id) => !lockedIds.includes(id));
-      set({ selectedIds: filteredIds });
+      set({ selectedIds: ids });
     },
 
     clearSelection: () => set({ selectedIds: [] }),
 
     saveHistory: () => {
-      const { elements, history, historyIndex } = get();
+      const { elements, selectedIds, history, historyIndex } = get();
       const MAX_HISTORY = 50;
       const newHistory = history.slice(0, historyIndex + 1);
       
       // Deep clone elements to prevent reference mutations
       const copiedElements = structuredClone(elements);
+      const copiedSelectedIds = [...selectedIds];
 
-      let nextHistory = [...newHistory, { elements: copiedElements }];
+      let nextHistory = [...newHistory, { elements: copiedElements, selectedIds: copiedSelectedIds }];
       if (nextHistory.length > MAX_HISTORY) {
         nextHistory = nextHistory.slice(nextHistory.length - MAX_HISTORY);
       }
@@ -218,7 +218,7 @@ export const useEditorStore = create<EditorStore>()(
         set({
           elements: nextElements,
           historyIndex: nextIndex,
-          selectedIds: [],
+          selectedIds: nextEntry.selectedIds ? [...nextEntry.selectedIds] : [],
         });
       }
     },
@@ -233,7 +233,7 @@ export const useEditorStore = create<EditorStore>()(
         set({
           elements: nextElements,
           historyIndex: nextIndex,
-          selectedIds: [],
+          selectedIds: nextEntry.selectedIds ? [...nextEntry.selectedIds] : [],
         });
       }
     },

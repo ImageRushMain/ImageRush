@@ -74,6 +74,8 @@ export function TopActionBar() {
   const [publishCategory, setPublishCategory] = useState(templateCategory || "YouTube Thumbnail");
   const [publishVisibility, setPublishVisibility] = useState<"all" | "premium">("all");
 
+  const MARKETING_URL = import.meta.env.VITE_MARKETING_URL || "http://localhost:3000";
+
   // Zoom number input field handlers with local state buffering to prevent cursor jump/immediate clamping
   const [localZoom, setLocalZoom] = useState(String(Math.round(zoom * 100)));
 
@@ -433,7 +435,7 @@ export function TopActionBar() {
         if (error) throw error;
         alert("Template deleted successfully!");
         setPublishModalOpen(false);
-        window.location.href = "http://localhost:3000/marketplace";
+        window.location.href = `${MARKETING_URL}/marketplace`;
       } catch (err: any) {
         console.error(err);
         alert("Failed to delete template: " + err.message);
@@ -447,7 +449,7 @@ export function TopActionBar() {
     <div className="w-full h-16 bg-white dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between px-6 z-30 relative">
       <div className="flex items-center gap-4">
         <button
-          onClick={() => window.location.href = "http://localhost:3000"}
+          onClick={() => window.location.href = MARKETING_URL}
           className="p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-lg text-zinc-500"
         >
           <ArrowLeft size={18} />
@@ -660,7 +662,7 @@ export function TopActionBar() {
               <button
                 onClick={() => {
                   setShowWarningModal(false);
-                  window.location.href = "http://localhost:3000/premium";
+                  window.location.href = `${MARKETING_URL}/premium`;
                 }}
                 className="flex-1 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white transition-all text-xs font-semibold shadow-md shadow-indigo-500/20"
               >

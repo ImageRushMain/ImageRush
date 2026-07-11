@@ -35,6 +35,10 @@ avatarsRouter.post("/upload", jwtVerifyMiddleware, async (c) => {
   const file = form.get("file") as File | null;
   if (!file) return c.json({ success: false, error: "Missing file" }, 400);
 
+  if (!(file instanceof File)) {
+    return c.json({ success: false, error: "Invalid file upload structure." }, 400);
+  }
+
   // Layer 1: MIME type allowlist
   if (!ALLOWED_MIME.includes(file.type as typeof ALLOWED_MIME[number]))
     return c.json({ success: false, error: "Only PNG, JPEG, or WebP images are accepted." }, 400);
@@ -81,14 +85,15 @@ avatarsRouter.post("/upload", jwtVerifyMiddleware, async (c) => {
     return c.json({ success: false, error: "Failed to generate signed URL." }, 500);
 
   // Persist the storage key (not the signed URL) in the DB
-  const { error: dbError } = await supabase
+  const { data: updatedData, error: dbError } = await supabase
     .from("users_public")
     .update({ avatar_url: newKey })
-    .eq("id", userId);
-  if (dbError) {
+    .eq("id", userId)
+    .select();
+  if (dbError || !updatedData || updatedData.length === 0) {
     // Rollback: delete the just-uploaded file to avoid orphan
     await supabase.storage.from("avatars").remove([newKey]);
-    return c.json({ success: false, error: dbError.message }, 500);
+    return c.json({ success: false, error: dbError?.message || "User profile not found." }, 500);
   }
 
   // Delete old avatar from storage after successful DB write (ownership-scoped)
@@ -112,7 +117,7 @@ avatarsRouter.get("/signed", jwtVerifyMiddleware, async (c) => {
   if (!key) return c.json({ success: false, error: "Missing key" }, 400);
 
   // IDOR prevention: key must belong to the authenticated user's namespace
-  if (!key.startsWith(`${userId}/`)) {
+  if (!AVATAR_KEY_PATTERN.test(key) || !key.startsWith(`${userId}/`)) {
     return c.json({ success: false, error: "Forbidden" }, 403);
   }
 

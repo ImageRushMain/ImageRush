@@ -112,6 +112,9 @@ export function ThreeSceneCanvas() {
       sceneManager.removeUpdateCallback(onTick);
 
       // Clean up GSAP timelines
+      if (cameraTimeline.scrollTrigger) {
+        cameraTimeline.scrollTrigger.kill();
+      }
       cameraTimeline.kill();
 
       // Fix double dispose: remove meshes from scene before disposing them

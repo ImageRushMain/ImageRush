@@ -618,8 +618,7 @@ export function LeftSidebar() {
               <button
                 onClick={() => {
                   setShowUpgradeModal(false);
-                  const isLocal = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
-                  const marketingUrl = isLocal ? `http://${window.location.hostname}:3000` : window.location.origin;
+                  const marketingUrl = import.meta.env.VITE_MARKETING_URL || "http://localhost:3000";
                   window.location.href = `${marketingUrl}/#pricing`;
                 }}
                 className="flex-1 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white transition-all text-xs font-semibold shadow-md shadow-indigo-500/20"

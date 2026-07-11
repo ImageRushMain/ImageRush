@@ -7,7 +7,7 @@ const plusJakartaSans = Plus_Jakarta_Sans({ subsets: ["latin"], display: "swap" 
 export const metadata: Metadata = {
   title: "ImageRush - High-Performance Marketing Studio",
   description: "Create premium graphics, motion banners, and visual assets with our GPU-accelerated editor canvas.",
-  metadataBase: new URL("https://imagerush.com"),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_MARKETING_URL || "http://localhost:3000"),
 };
 
 export default function RootLayout({

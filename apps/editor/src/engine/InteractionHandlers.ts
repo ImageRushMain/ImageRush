@@ -91,7 +91,7 @@ export class InteractionHandlers {
         const element = useEditorStore.getState().elements.find(el => el.id === id);
         const bounds = this.selectionManager.getSelectionBounds(id);
 
-        if (element && !element.locked && bounds) {
+        if (element && bounds) {
           const handleSize = 12; 
           
           const hitTestRect = (hx: number, hy: number, hw: number, hh: number) => {
@@ -103,7 +103,7 @@ export class InteractionHandlers {
           };
 
           let cornerHit: "tl"|"tr"|"bl"|"br" | null = null;
-          if (element.type !== "text") {
+          if (!element.locked && element.type !== "text") {
             if (hitTestHandle(bounds.x, bounds.y)) cornerHit = "tl";
             else if (hitTestHandle(bounds.x + bounds.width, bounds.y)) cornerHit = "tr";
             else if (hitTestHandle(bounds.x, bounds.y + bounds.height)) cornerHit = "bl";
@@ -121,16 +121,40 @@ export class InteractionHandlers {
           }
 
           if (hitTestRect(bounds.x, bounds.y, bounds.width, bounds.height)) {
-            this.activeDrag = {
-              type: "move", id,
-              startX: worldX, startY: worldY,
-              initialX: element.x, initialY: element.y,
-              initialW: element.width, initialH: element.height
-            };
+            if (!element.locked) {
+              this.activeDrag = {
+                type: "move", id,
+                startX: worldX, startY: worldY,
+                initialX: element.x, initialY: element.y,
+                initialW: element.width, initialH: element.height
+              };
+            }
             return;
           }
         }
       }
+
+      // Fallback hit test: find if another element is clicked directly on canvas
+      const elements = useEditorStore.getState().elements;
+      const sortedElements = [...elements].sort((a, b) => b.zIndex - a.zIndex);
+      for (const el of sortedElements) {
+        if (!el.visible) continue;
+        if (worldX >= el.x && worldX <= el.x + el.width && worldY >= el.y && worldY <= el.y + el.height) {
+          useEditorStore.getState().setSelectedIds([el.id]);
+          if (!el.locked) {
+            this.activeDrag = {
+              type: "move", id: el.id,
+              startX: worldX, startY: worldY,
+              initialX: el.x, initialY: el.y,
+              initialW: el.width, initialH: el.height
+            };
+          }
+          return;
+        }
+      }
+
+      // Clicked empty space: clear selection
+      useEditorStore.getState().setSelectedIds([]);
     }
   }
 
@@ -203,6 +227,14 @@ export class InteractionHandlers {
 
     const newZoom = delta > 0 ? currentZoom + zoomIntensity : currentZoom - zoomIntensity;
     
-    this.viewportManager.setZoom(newZoom);
+    const canvas = (this.app as any).canvas || (this.app as any).view;
+    if (canvas) {
+      const rect = canvas.getBoundingClientRect();
+      const mouseX = e.clientX - rect.left;
+      const mouseY = e.clientY - rect.top;
+      this.viewportManager.setZoom(newZoom, mouseX, mouseY);
+    } else {
+      this.viewportManager.setZoom(newZoom);
+    }
   }
 }

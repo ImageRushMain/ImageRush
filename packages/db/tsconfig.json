@@ -1,0 +1,7 @@
+{
+  "extends": "@imagerush/typescript-config/base.json",
+  "compilerOptions": {
+    "lib": ["ES2022"]
+  },
+  "include": ["src"]
+}

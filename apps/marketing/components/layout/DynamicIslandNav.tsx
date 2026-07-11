@@ -116,9 +116,9 @@ export function DynamicIslandNav({ onEnterStudio }: DynamicIslandNavProps) {
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                className="flex items-center gap-6 text-sm"
+                className="flex items-center gap-3 sm:gap-6 text-sm"
               >
-                <a href="/#features" className="hover:text-[#3B82F6] focus-visible:ring-2 focus-visible:ring-[#3B82F6] focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 focus-visible:outline-none transition-colors rounded px-1.5 py-0.5">Features</a>
+                <a href="/#features" className="hidden sm:inline hover:text-[#3B82F6] focus-visible:ring-2 focus-visible:ring-[#3B82F6] focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 focus-visible:outline-none transition-colors rounded px-1.5 py-0.5">Features</a>
                 <a href="/marketplace" className="hover:text-[#3B82F6] focus-visible:ring-2 focus-visible:ring-[#3B82F6] focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 focus-visible:outline-none transition-colors rounded px-1.5 py-0.5">Marketplace</a>
                 
                 {/* 3. Account / Profile Tab Indicator or Sign-In button */}

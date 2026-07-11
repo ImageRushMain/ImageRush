@@ -13,6 +13,7 @@ export interface Env {
   SUPABASE_SERVICE_ROLE_KEY: string;
   JWT_SECRET: string;
   STRIPE_WEBHOOK_SECRET: string;
+  ALLOWED_ORIGINS?: string;
 }
 
 export interface Variables {
@@ -26,7 +27,11 @@ const app = new Hono<{ Bindings: Env; Variables: Variables }>();
 app.use(
   "/*",
   cors({
-    origin: ["https://imagerush.com", "http://localhost:3000", "http://localhost:3001"],
+    origin: (origin, c) => {
+      const allowedOrigins = (c.env?.ALLOWED_ORIGINS || "https://imagerush.com,http://localhost:3000,http://localhost:3001").split(",");
+      if (!origin) return allowedOrigins[0];
+      return allowedOrigins.includes(origin) ? origin : allowedOrigins[0];
+    },
     allowMethods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allowHeaders: ["Content-Type", "Authorization"],
     exposeHeaders: ["Content-Length"],

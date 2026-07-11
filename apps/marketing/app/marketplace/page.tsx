@@ -165,9 +165,11 @@ const PixiPreviewCard = ({ canvasJson, width, height, title: _title, capResoluti
 
     let app: any;
     let observer: IntersectionObserver;
+    let active = true;
     
     const runPixi = async () => {
       const PIXI = await import("pixi.js");
+      if (!active) return;
       
       // Removed unused hexToRgbArray
 
@@ -239,7 +241,13 @@ const PixiPreviewCard = ({ canvasJson, width, height, title: _title, capResoluti
         });
       } else if (background.type === "image" && background.url) {
         try {
-          const texture = PIXI.Texture.from(background.url);
+          const url = background.url;
+          const isSameOrigin = url.startsWith('/') || (typeof window !== 'undefined' && url.includes(window.location.host));
+          const options = isSameOrigin ? {
+            resourceOptions: { crossOrigin: 'use-credentials' },
+            crossorigin: 'use-credentials'
+          } : undefined;
+          const texture = PIXI.Texture.from(url, options);
           const bgSprite = new PIXI.Sprite(texture);
           bgSprite.width = originalWidth;
           bgSprite.height = originalHeight;
@@ -258,7 +266,12 @@ const PixiPreviewCard = ({ canvasJson, width, height, title: _title, capResoluti
           const url = layer.properties?.url || layer.url;
           if (url) {
             try {
-              const texture = PIXI.Texture.from(url);
+              const isSameOrigin = url.startsWith('/') || (typeof window !== 'undefined' && url.includes(window.location.host));
+              const options = isSameOrigin ? {
+                resourceOptions: { crossOrigin: 'use-credentials' },
+                crossorigin: 'use-credentials'
+              } : undefined;
+              const texture = PIXI.Texture.from(url, options);
               const sprite = new PIXI.Sprite(texture);
               sprite.width = layer.width || originalWidth;
               sprite.height = layer.height || originalHeight;
@@ -414,6 +427,7 @@ const PixiPreviewCard = ({ canvasJson, width, height, title: _title, capResoluti
     runPixi();
 
     return () => {
+      active = false;
       if (observer) observer.disconnect();
       if (app) {
         try {
@@ -607,11 +621,7 @@ function MarketplaceInner() {
     }
 
     // 3. Launch editor workspace
-    let editorUrl = process.env.NEXT_PUBLIC_EDITOR_URL;
-    if (!editorUrl && typeof window !== "undefined") {
-      const isLocal = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
-      editorUrl = isLocal ? `http://${window.location.hostname}:3001` : window.location.origin;
-    }
+    const editorUrl = process.env.NEXT_PUBLIC_EDITOR_URL || "http://localhost:3001";
 
     // If blank template, load size query params
     if (tpl.id.startsWith("blank-")) {
