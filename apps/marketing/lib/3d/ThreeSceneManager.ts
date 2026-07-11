@@ -311,10 +311,10 @@ export class ThreeSceneManager {
     // Dispose post passes
     if (this.composer) {
       this.composer.dispose();
-      this.renderPass.dispose();
-      this.bloomPass.dispose();
-      this.bokehPass.dispose();
-      this.fxaaPass.dispose();
+      if (this.renderPass && (this.renderPass as any).dispose) (this.renderPass as any).dispose();
+      if (this.bloomPass && (this.bloomPass as any).dispose) (this.bloomPass as any).dispose();
+      if (this.bokehPass && (this.bokehPass as any).dispose) (this.bokehPass as any).dispose();
+      if (this.fxaaPass && (this.fxaaPass as any).dispose) (this.fxaaPass as any).dispose();
     }
 
     this.renderer.dispose();

@@ -23,10 +23,12 @@ function checkResolutionLimit(width: any, height: any, canvasJson: any, isPremiu
     return { valid: true };
   }
 
-  if (width && typeof width === "number" && width > 1920) {
+  const parsedWidth = parseInt(width, 10);
+  if (!isNaN(parsedWidth) && parsedWidth > 1920) {
     return { valid: false, error: "Template width exceeds the 1920px low-res limit for standard plan users." };
   }
-  if (height && typeof height === "number" && height > 1080) {
+  const parsedHeight = parseInt(height, 10);
+  if (!isNaN(parsedHeight) && parsedHeight > 1080) {
     return { valid: false, error: "Template height exceeds the 1080px low-res limit for standard plan users." };
   }
 
@@ -37,10 +39,12 @@ function checkResolutionLimit(width: any, height: any, canvasJson: any, isPremiu
         if (layer && typeof layer === "object" && layer.type === "image" && layer.properties) {
           const w = layer.properties.width;
           const h = layer.properties.height;
-          if (w && typeof w === "number" && w > 1920) {
+          const parsedW = parseInt(w, 10);
+          if (!isNaN(parsedW) && parsedW > 1920) {
             return { valid: false, error: "Custom background image width exceeds the 1920px low-res limit for standard plan users." };
           }
-          if (h && typeof h === "number" && h > 1080) {
+          const parsedH = parseInt(h, 10);
+          if (!isNaN(parsedH) && parsedH > 1080) {
             return { valid: false, error: "Custom background image height exceeds the 1080px low-res limit for standard plan users." };
           }
         }

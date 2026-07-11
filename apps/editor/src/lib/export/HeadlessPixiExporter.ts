@@ -65,7 +65,7 @@ export class HeadlessPixiExporter {
         if (child.filters) {
           child.filters.forEach((filter: any) => {
             if (filter.uniforms && filter.uniforms.uTime !== undefined) {
-              if (isAnimated || el.type === "background_shader") {
+              if (isAnimated) {
                 filter.uniforms.uTime = timeSeconds;
               }
             }
@@ -78,10 +78,13 @@ export class HeadlessPixiExporter {
           child.tilePosition.y = moveAmount;
         }
       } else {
+        const isAnimated = el.properties.animated || false;
         if (child.filters) {
           child.filters.forEach((filter: any) => {
             if (filter.uniforms && filter.uniforms.uTime !== undefined) {
-              filter.uniforms.uTime = timeSeconds;
+              if (isAnimated) {
+                filter.uniforms.uTime = timeSeconds;
+              }
             }
           });
         }
@@ -116,14 +119,6 @@ export class HeadlessPixiExporter {
       child.destroy({ children: true });
     });
 
-    // Unload assets preloaded specifically by this session
-    this.preloadedUrls.forEach(url => {
-      try {
-        PIXI.Assets.unload(url);
-      } catch (err) {
-        // Ignore
-      }
-    });
     this.preloadedUrls = [];
 
     this.app.destroy(true, { children: true, texture: true, baseTexture: true });

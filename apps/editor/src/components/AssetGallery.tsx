@@ -14,6 +14,10 @@ export function LazyImageCard({ src, alt }: { src: string; alt: string }) {
           className="object-cover w-full h-full transition-opacity duration-500 opacity-100" 
           loading="lazy" 
           decoding="async"
+          onError={(e) => {
+            e.currentTarget.src = "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=500";
+            e.currentTarget.style.opacity = "0.5";
+          }}
         />
       ) : (
         <Skeleton className="w-full h-full absolute inset-0" />

@@ -59,7 +59,7 @@ export class SceneBuilder {
     currentChildren.forEach((child) => {
       if (child.name && child.name !== "stage-mask" && !elementIds.has(child.name)) {
         stageContainer.removeChild(child);
-        child.destroy({ children: true });
+        child.destroy({ children: true, texture: true, baseTexture: true });
       }
     });
 

@@ -137,10 +137,15 @@ export function TopActionBar() {
         if (res.success) {
           setCredits(res.balance);
           setPremium(res.isPremium);
+        } else {
+          setCredits(0);
+          setPremium(false);
         }
       })
       .catch((err) => {
         console.error("Failed to fetch balance:", err);
+        setCredits(0);
+        setPremium(false);
       });
   }, [setCredits, setPremium]);
 
@@ -449,6 +454,7 @@ export function TopActionBar() {
     <div className="w-full h-16 bg-white dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between px-6 z-30 relative">
       <div className="flex items-center gap-4">
         <button
+          aria-label="Back to Marketing"
           onClick={() => window.location.href = MARKETING_URL}
           className="p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-lg text-zinc-500"
         >
@@ -473,12 +479,14 @@ export function TopActionBar() {
       <div className="flex items-center gap-6">
         <div className="flex items-center gap-1 border-r border-zinc-200 dark:border-zinc-800 pr-6">
           <button
+            aria-label="Undo"
             onClick={undo}
             className="p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-lg text-zinc-500"
           >
             <ArrowCounterClockwise size={18} />
           </button>
           <button
+            aria-label="Redo"
             onClick={redo}
             className="p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-lg text-zinc-500"
           >
@@ -488,6 +496,7 @@ export function TopActionBar() {
 
         <div className="flex items-center gap-3">
           <button
+            aria-label="Zoom Out"
             onClick={() => setZoom(zoom - 0.1)}
             className="p-1.5 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-lg text-zinc-500"
           >
@@ -500,11 +509,13 @@ export function TopActionBar() {
               onChange={handleZoomChange}
               onBlur={handleZoomBlur}
               onKeyDown={handleKeyDown}
+              aria-label="Zoom Level"
               className="w-12 text-center bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded px-1 py-0.5 text-xs font-mono font-semibold text-zinc-700 dark:text-zinc-200 focus:outline-none focus:border-indigo-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
             />
             <span className="text-xs font-mono font-semibold text-zinc-500">%</span>
           </div>
           <button
+            aria-label="Zoom In"
             onClick={() => setZoom(zoom + 0.1)}
             className="p-1.5 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-lg text-zinc-500"
           >

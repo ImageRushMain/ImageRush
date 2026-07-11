@@ -74,7 +74,7 @@ export function RightPropertiesPanel() {
     const file = e.target.files?.[0];
     if (file) {
       const newUrl = URL.createObjectURL(file);
-      handlePropertyChange("url", newUrl);
+      handleBackgroundUrlChange(newUrl);
     }
     if (e.target) {
         e.target.value = "";
@@ -119,8 +119,8 @@ export function RightPropertiesPanel() {
                 </h4>
 
                 <div>
-                  <label className="text-[10px] text-zinc-400 font-mono">Template Title</label>
-                  <input
+                  <label htmlFor="template-title" className="text-[10px] text-zinc-400 font-mono">Template Title</label>
+                  <input id="template-title"
                     type="text"
                     value={templateTitle}
                     onChange={(e) => updateTemplateDetails({ title: e.target.value })}
@@ -129,8 +129,8 @@ export function RightPropertiesPanel() {
                 </div>
 
                 <div>
-                  <label className="text-[10px] text-zinc-400 font-mono">Template Category</label>
-                  <select
+                  <label htmlFor="template-category" className="text-[10px] text-zinc-400 font-mono">Template Category</label>
+                  <select id="template-category"
                     value={templateCategory}
                     onChange={(e) => updateTemplateDetails({ category: e.target.value })}
                     className="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-lg p-2 text-xs font-semibold mt-1 text-neutral-primary dark:text-zinc-100"
@@ -179,8 +179,8 @@ export function RightPropertiesPanel() {
         {!selectedElement.type.startsWith("background_") && (
           <div className="grid grid-cols-2 gap-4 mt-3">
             <div>
-              <label className="text-[10px] text-zinc-400 font-mono">X Axis</label>
-              <input
+              <label htmlFor="x-axis" className="text-[10px] text-zinc-400 font-mono">X Axis</label>
+              <input id="x-axis"
                 type="number"
                 value={Math.round(selectedElement.x)}
                 onChange={(e) => updateElement(selectedElement.id, { x: Number(e.target.value) })}
@@ -189,8 +189,8 @@ export function RightPropertiesPanel() {
               />
             </div>
             <div>
-              <label className="text-[10px] text-zinc-400 font-mono">Y Axis</label>
-              <input
+              <label htmlFor="y-axis" className="text-[10px] text-zinc-400 font-mono">Y Axis</label>
+              <input id="y-axis"
                 type="number"
                 value={Math.round(selectedElement.y)}
                 onChange={(e) => updateElement(selectedElement.id, { y: Number(e.target.value) })}
@@ -199,8 +199,8 @@ export function RightPropertiesPanel() {
               />
             </div>
             <div>
-              <label className="text-[10px] text-zinc-400 font-mono">Width</label>
-              <input
+              <label htmlFor="width" className="text-[10px] text-zinc-400 font-mono">Width</label>
+              <input id="width"
                 type="number"
                 value={Math.round(selectedElement.width)}
                 onChange={(e) => updateElement(selectedElement.id, { width: Number(e.target.value) })}
@@ -209,8 +209,8 @@ export function RightPropertiesPanel() {
               />
             </div>
             <div>
-              <label className="text-[10px] text-zinc-400 font-mono">Height</label>
-              <input
+              <label htmlFor="height" className="text-[10px] text-zinc-400 font-mono">Height</label>
+              <input id="height"
                 type="number"
                 value={Math.round(selectedElement.height)}
                 onChange={(e) => updateElement(selectedElement.id, { height: Number(e.target.value) })}
@@ -239,8 +239,8 @@ export function RightPropertiesPanel() {
 
             {/* Text Content */}
             <div>
-              <label className="text-[10px] text-zinc-400 font-mono">Text Content</label>
-              <textarea
+              <label htmlFor="text-content" className="text-[10px] text-zinc-400 font-mono">Text Content</label>
+              <textarea id="text-content"
                 value={selectedElement.properties.textContent !== undefined ? selectedElement.properties.textContent : (selectedElement.properties.text || "")}
                 onChange={(e) => handlePropertyChange("textContent", e.target.value)}
                 onBlur={() => saveHistory()}
@@ -250,8 +250,8 @@ export function RightPropertiesPanel() {
 
             {/* Font Family selection */}
             <div>
-              <label className="text-[10px] text-zinc-400 font-mono">Font Family</label>
-              <select
+              <label htmlFor="font-family" className="text-[10px] text-zinc-400 font-mono">Font Family</label>
+              <select id="font-family"
                 value={selectedElement.properties.textFont || selectedElement.properties.fontFamily || "Outfit"}
                 onChange={(e) => handlePropertyChange("textFont", e.target.value)}
                 onBlur={() => saveHistory()}
@@ -267,10 +267,10 @@ export function RightPropertiesPanel() {
 
             {/* Font Size */}
             <div>
-              <label className="text-[10px] text-zinc-400 font-mono">
+              <label htmlFor="font-size" className="text-[10px] text-zinc-400 font-mono">
                 Font Size: {selectedElement.properties.fontSize || 24}px
               </label>
-              <input
+              <input id="font-size"
                 type="range"
                 min="8"
                 max="120"
@@ -283,8 +283,8 @@ export function RightPropertiesPanel() {
 
             {/* Fill Color */}
             <div>
-              <label className="text-[10px] text-zinc-400 font-mono">Fill Color</label>
-              <input
+              <label htmlFor="fill-color" className="text-[10px] text-zinc-400 font-mono">Fill Color</label>
+              <input id="fill-color"
                 type="color"
                 value={selectedElement.properties.fontColor || selectedElement.properties.fill || "#ffffff"}
                 onChange={(e) => handlePropertyChange("fontColor", e.target.value)}
@@ -295,10 +295,10 @@ export function RightPropertiesPanel() {
 
             {/* Letter Spacing */}
             <div>
-              <label className="text-[10px] text-zinc-400 font-mono">
+              <label htmlFor="letter-spacing" className="text-[10px] text-zinc-400 font-mono">
                 Letter Spacing: {selectedElement.properties.letterSpacing || 0}px
               </label>
-              <input
+              <input id="letter-spacing"
                 type="range"
                 min="-5"
                 max="30"
@@ -311,8 +311,8 @@ export function RightPropertiesPanel() {
 
             {/* Text Effect Selection */}
             <div>
-              <label className="text-[10px] text-zinc-400 font-mono">Text Effect</label>
-              <select
+              <label htmlFor="text-effect" className="text-[10px] text-zinc-400 font-mono">Text Effect</label>
+              <select id="text-effect"
                 value={selectedElement.properties.textEffect || selectedElement.properties.shaderEffect || "none"}
                 onChange={(e) => handlePropertyChange("textEffect", e.target.value)}
                 onBlur={() => saveHistory()}
@@ -326,8 +326,8 @@ export function RightPropertiesPanel() {
 
             {/* Text Animation Selection */}
             <div>
-              <label className="text-[10px] text-zinc-400 font-mono">Text Animation / Transition</label>
-              <select
+              <label htmlFor="text-animation" className="text-[10px] text-zinc-400 font-mono">Text Animation / Transition</label>
+              <select id="text-animation"
                 value={selectedElement.properties.textAnimation || "none"}
                 onChange={(e) => handlePropertyChange("textAnimation", e.target.value)}
                 onBlur={() => saveHistory()}
@@ -343,8 +343,8 @@ export function RightPropertiesPanel() {
               <div className="flex flex-col gap-4 border-t border-zinc-100 dark:border-zinc-800 pt-4 mt-2">
                 <h4 className="text-[10px] font-semibold uppercase tracking-wider text-indigo-500 font-mono">3D Extrusion Config</h4>
                 <div>
-                  <label className="text-[10px] text-zinc-400 font-mono">Extrusion Depth: {selectedElement.properties.extrusionDepth || 5}px</label>
-                  <input
+                  <label htmlFor="extrusion-depth" className="text-[10px] text-zinc-400 font-mono">Extrusion Depth: {selectedElement.properties.extrusionDepth || 5}px</label>
+                  <input id="extrusion-depth"
                     type="range"
                     min="1"
                     max="20"
@@ -355,8 +355,8 @@ export function RightPropertiesPanel() {
                   />
                 </div>
                 <div>
-                  <label className="text-[10px] text-zinc-400 font-mono">Extrusion Color</label>
-                  <input
+                  <label htmlFor="extrusion-color" className="text-[10px] text-zinc-400 font-mono">Extrusion Color</label>
+                  <input id="extrusion-color"
                     type="color"
                     value={selectedElement.properties.extrusionColor || "#4f46e5"}
                     onChange={(e) => handlePropertyChange("extrusionColor", e.target.value)}
@@ -372,8 +372,8 @@ export function RightPropertiesPanel() {
               <div className="flex flex-col gap-4 border-t border-zinc-100 dark:border-zinc-800 pt-4 mt-2">
                 <h4 className="text-[10px] font-semibold uppercase tracking-wider text-indigo-500 font-mono">Cinematic Glow Config</h4>
                 <div>
-                  <label className="text-[10px] text-zinc-400 font-mono">Glow Intensity: {(selectedElement.properties.effectConfig?.glowIntensity ?? 1.5).toFixed(2)}</label>
-                  <input
+                  <label htmlFor="glow-intensity" className="text-[10px] text-zinc-400 font-mono">Glow Intensity: {(selectedElement.properties.effectConfig?.glowIntensity ?? 1.5).toFixed(2)}</label>
+                  <input id="glow-intensity"
                     type="range"
                     min="0.1"
                     max="5.0"
@@ -388,8 +388,8 @@ export function RightPropertiesPanel() {
                   />
                 </div>
                 <div>
-                  <label className="text-[10px] text-zinc-400 font-mono">Edge Fringing: {(selectedElement.properties.effectConfig?.edgeFringing ?? 0.2).toFixed(2)}</label>
-                  <input
+                  <label htmlFor="edge-fringing" className="text-[10px] text-zinc-400 font-mono">Edge Fringing: {(selectedElement.properties.effectConfig?.edgeFringing ?? 0.2).toFixed(2)}</label>
+                  <input id="edge-fringing"
                     type="range"
                     min="0.0"
                     max="1.0"
@@ -404,8 +404,8 @@ export function RightPropertiesPanel() {
                   />
                 </div>
                 <div>
-                  <label className="text-[10px] text-zinc-400 font-mono">Glow Color</label>
-                  <input
+                  <label htmlFor="glow-color" className="text-[10px] text-zinc-400 font-mono">Glow Color</label>
+                  <input id="glow-color"
                     type="color"
                     value={selectedElement.properties.effectColor || "#ff0000"}
                     onChange={(e) => handlePropertyChange("effectColor", e.target.value)}
@@ -500,10 +500,10 @@ export function RightPropertiesPanel() {
                 
                 {/* Speed */}
                 <div>
-                  <label className="text-[10px] text-zinc-400 font-mono">
+                  <label htmlFor="speed" className="text-[10px] text-zinc-400 font-mono">
                     Speed: {((selectedElement.properties.animationConfig?.speed ?? selectedElement.properties.speed) || 1.0).toFixed(1)}x
                   </label>
-                  <input
+                  <input id="speed"
                     type="range"
                     min="0.1"
                     max="5.0"
@@ -525,8 +525,8 @@ export function RightPropertiesPanel() {
         {selectedElement.type === "shape" && (
           <div className="flex flex-col gap-4 mt-3">
             <div>
-              <label className="text-[10px] text-zinc-400 font-mono">Shape Fill</label>
-              <input
+              <label htmlFor="shape-fill" className="text-[10px] text-zinc-400 font-mono">Shape Fill</label>
+              <input id="shape-fill"
                 type="color"
                 value={selectedElement.properties.fill}
                 onChange={(e) => handlePropertyChange("fill", e.target.value)}
@@ -536,8 +536,8 @@ export function RightPropertiesPanel() {
             </div>
 
             <div>
-              <label className="text-[10px] text-zinc-400 font-mono">Border Radius</label>
-              <input
+              <label htmlFor="border-radius" className="text-[10px] text-zinc-400 font-mono">Border Radius</label>
+              <input id="border-radius"
                 type="range"
                 min="0"
                 max="100"
@@ -555,8 +555,8 @@ export function RightPropertiesPanel() {
             {selectedElement.type === "background_solid" && (
               <>
                 <div>
-                  <label className="text-[10px] text-zinc-400 font-mono">Solid Color Fill</label>
-                  <input
+                  <label htmlFor="solid-color-fill" className="text-[10px] text-zinc-400 font-mono">Solid Color Fill</label>
+                  <input id="solid-color-fill"
                     type="color"
                     value={selectedElement.properties.fill || "#18181b"}
                     onChange={(e) => handlePropertyChange("fill", e.target.value)}
@@ -564,8 +564,8 @@ export function RightPropertiesPanel() {
                   />
                 </div>
                 <div className="mt-1">
-                  <label className="text-[10px] text-zinc-400 font-mono">Shader Effect</label>
-                  <select
+                  <label htmlFor="shader-effect" className="text-[10px] text-zinc-400 font-mono">Shader Effect</label>
+                  <select id="shader-effect"
                     value={selectedElement.properties.shaderEffect || "none"}
                     onChange={(e) => handlePropertyChange("shaderEffect", e.target.value)}
                     className="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-lg p-2 text-xs font-semibold mt-1"
@@ -600,7 +600,7 @@ export function RightPropertiesPanel() {
             <div className="border-t border-zinc-100 dark:border-zinc-800 pt-4 mt-2">
               <div className="flex items-center justify-between">
                 <label htmlFor="bg-animate-checkbox" className="text-[10px] text-zinc-400 font-mono">Animate Background</label>
-                <input
+                <input id="animate-background"
                   id="bg-animate-checkbox"
                   type="checkbox"
                   checked={selectedElement.properties.animated || false}
@@ -614,7 +614,7 @@ export function RightPropertiesPanel() {
                   <label htmlFor="bg-speed-range" className="text-[10px] text-zinc-400 font-mono">
                     Animation Speed: {(selectedElement.properties.speed ?? 1.0).toFixed(1)}x
                   </label>
-                  <input
+                  <input id="speed"
                     id="bg-speed-range"
                     type="range"
                     min="0.1"
@@ -634,10 +634,10 @@ export function RightPropertiesPanel() {
 
               {/* Opacity */}
               <div>
-                <label className="text-[10px] text-zinc-400 font-mono">
+                <label htmlFor="opacity" className="text-[10px] text-zinc-400 font-mono">
                   Opacity: {Math.round((selectedElement.properties.opacity ?? 1.0) * 100)}%
                 </label>
-                <input
+                <input id="opacity"
                   type="range"
                   min="0.0"
                   max="1.0"
@@ -650,10 +650,10 @@ export function RightPropertiesPanel() {
 
               {/* Brightness */}
               <div>
-                <label className="text-[10px] text-zinc-400 font-mono">
+                <label htmlFor="brightness" className="text-[10px] text-zinc-400 font-mono">
                   Brightness: {Math.round((selectedElement.properties.brightness ?? 1.0) * 100)}%
                 </label>
-                <input
+                <input id="brightness"
                   type="range"
                   min="0.0"
                   max="2.0"
@@ -666,10 +666,10 @@ export function RightPropertiesPanel() {
 
               {/* Contrast */}
               <div>
-                <label className="text-[10px] text-zinc-400 font-mono">
+                <label htmlFor="contrast" className="text-[10px] text-zinc-400 font-mono">
                   Contrast: {Math.round((selectedElement.properties.contrast ?? 1.0) * 100)}%
                 </label>
-                <input
+                <input id="contrast"
                   type="range"
                   min="0.0"
                   max="2.0"
@@ -682,10 +682,10 @@ export function RightPropertiesPanel() {
 
               {/* Saturation */}
               <div>
-                <label className="text-[10px] text-zinc-400 font-mono">
+                <label htmlFor="saturation" className="text-[10px] text-zinc-400 font-mono">
                   Saturation: {Math.round((selectedElement.properties.saturation ?? 1.0) * 100)}%
                 </label>
-                <input
+                <input id="saturation"
                   type="range"
                   min="0.0"
                   max="2.0"
@@ -698,10 +698,10 @@ export function RightPropertiesPanel() {
 
               {/* Hue */}
               <div>
-                <label className="text-[10px] text-zinc-400 font-mono">
+                <label htmlFor="hue-rotation" className="text-[10px] text-zinc-400 font-mono">
                   Hue Rotation: {selectedElement.properties.hue ?? 0}°
                 </label>
-                <input
+                <input id="hue-rotation"
                   type="range"
                   min="0"
                   max="360"
@@ -714,10 +714,10 @@ export function RightPropertiesPanel() {
 
               {/* Blur */}
               <div>
-                <label className="text-[10px] text-zinc-400 font-mono">
+                <label htmlFor="blur" className="text-[10px] text-zinc-400 font-mono">
                   Blur: {selectedElement.properties.blur ?? 0}px
                 </label>
-                <input
+                <input id="blur"
                   type="range"
                   min="0"
                   max="20"
@@ -730,10 +730,10 @@ export function RightPropertiesPanel() {
 
               {/* Grayscale */}
               <div>
-                <label className="text-[10px] text-zinc-400 font-mono">
+                <label htmlFor="grayscale" className="text-[10px] text-zinc-400 font-mono">
                   Grayscale: {Math.round((selectedElement.properties.grayscale ?? 0) * 100)}%
                 </label>
-                <input
+                <input id="grayscale"
                   type="range"
                   min="0.0"
                   max="1.0"
@@ -746,10 +746,10 @@ export function RightPropertiesPanel() {
 
               {/* Sepia */}
               <div>
-                <label className="text-[10px] text-zinc-400 font-mono">
+                <label htmlFor="sepia" className="text-[10px] text-zinc-400 font-mono">
                   Sepia: {Math.round((selectedElement.properties.sepia ?? 0) * 100)}%
                 </label>
-                <input
+                <input id="sepia"
                   type="range"
                   min="0.0"
                   max="1.0"
@@ -762,10 +762,10 @@ export function RightPropertiesPanel() {
 
               {/* Invert */}
               <div>
-                <label className="text-[10px] text-zinc-400 font-mono">
+                <label htmlFor="invert" className="text-[10px] text-zinc-400 font-mono">
                   Invert Colors: {Math.round((selectedElement.properties.invert ?? 0) * 100)}%
                 </label>
-                <input
+                <input id="invert"
                   type="range"
                   min="0.0"
                   max="1.0"

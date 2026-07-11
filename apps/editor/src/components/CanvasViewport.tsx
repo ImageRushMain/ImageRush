@@ -29,7 +29,7 @@ export function CanvasViewport() {
     return () => {
       resizeObserver.disconnect();
     };
-  }, [fitToContainer, canvasWidth, canvasHeight]);
+  }, [fitToContainer]);
 
   useEffect(() => {
     let engine: PixiCanvasEngine | null = null;

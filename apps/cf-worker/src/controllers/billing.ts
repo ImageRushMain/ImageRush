@@ -9,11 +9,8 @@ billingRouter.post("/mock-pay", jwtVerifyMiddleware, async (c) => {
   const userId = c.get("userId");
   const tenantId = c.get("tenantId");
   const { tier, cardDetails } = await c.req.json();
-  if (typeof tier !== "string") {
-    return c.json({ success: false, error: "Tier must be a string value." }, 400);
-  }
 
-  const normalizedTier = (tier || "").toLowerCase();
+  const normalizedTier = String(tier || "").toLowerCase();
   if (!normalizedTier || !["pro", "ultra"].includes(normalizedTier)) {
     return c.json({ success: false, error: "Invalid or unsupported subscription tier request" }, 400);
   }
@@ -109,17 +106,17 @@ billingRouter.post("/webhooks", async (c) => {
   try {
     const event = await parseStripeEvent(body, signature, c.env.STRIPE_WEBHOOK_SECRET);
 
-    // 1. Enforce Webhook Idempotency to prevent replay attacks
-    const { error: insertEventError } = await supabase
+    // 1. Check if event is already processed to prevent redundant work
+    const { data: existingEvent, error: checkEventError } = await supabase
       .from("processed_webhook_events")
-      .insert({ id: event.id });
+      .select("id")
+      .eq("id", event.id)
+      .maybeSingle();
 
-    if (insertEventError) {
-      if (insertEventError.code === "23505") { // Unique violation
-        console.log(`Duplicate Stripe webhook event detected and skipped: ${event.id}`);
-        return c.json({ received: true, note: "Duplicate event" }, 200);
-      }
-      throw insertEventError;
+    if (checkEventError) throw checkEventError;
+    if (existingEvent) {
+      console.log(`Duplicate Stripe webhook event detected and skipped: ${event.id}`);
+      return c.json({ received: true, note: "Duplicate event" }, 200);
     }
 
     // 2. Process subscription creation, updates, or deletions
@@ -267,6 +264,19 @@ billingRouter.post("/webhooks", async (c) => {
         });
 
       if (creditUpdateError) throw creditUpdateError;
+    }
+
+    // Mark event as processed after successful business logic execution
+    const { error: insertEventError } = await supabase
+      .from("processed_webhook_events")
+      .insert({ id: event.id });
+
+    if (insertEventError) {
+      if (insertEventError.code === "23505") { // Unique violation
+        console.log(`Concurrent duplicate Stripe webhook event detected and skipped: ${event.id}`);
+        return c.json({ received: true, note: "Duplicate event" }, 200);
+      }
+      throw insertEventError;
     }
 
     return c.json({ received: true }, 200);

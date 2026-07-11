@@ -78,6 +78,10 @@ fontsRouter.post("/upload", jwtVerifyMiddleware, async (c) => {
     return c.json({ success: false, error: "Font payload missing" }, 400);
   }
 
+  if (!(file instanceof File)) {
+    return c.json({ success: false, error: "Invalid font payload format" }, 400);
+  }
+
   // Validate custom font upload size (limit to 5MB)
   if (file.size > 5 * 1024 * 1024) {
     return c.json({ success: false, error: "Font file size exceeds the 5MB limit." }, 400);

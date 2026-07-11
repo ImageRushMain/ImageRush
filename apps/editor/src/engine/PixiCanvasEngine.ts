@@ -232,7 +232,7 @@ export class PixiCanvasEngine {
     if (this.stageContainer && this.stageContainer.children) {
       const currentChildren = [...this.stageContainer.children];
       currentChildren.forEach((child) => {
-        child.destroy({ children: true });
+        child.destroy({ children: true, texture: true, baseTexture: true });
       });
     }
     if (this.app) {

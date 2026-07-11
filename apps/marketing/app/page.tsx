@@ -20,7 +20,6 @@ import { supabase } from "../lib/supabase";
 // Standalone dynamic PixiJS Preview Card component for the marquee
 const PixiPreviewCard = ({ canvasJson, width, height, capResolution = true }: { canvasJson: any; width: number; height: number; capResolution?: boolean }) => {
   const containerRef = useRef<HTMLDivElement>(null);
-  const [isVisible, setIsVisible] = useState(false);
 
   const originalWidth = width || 1280;
   const originalHeight = height || 720;
@@ -29,16 +28,7 @@ const PixiPreviewCard = ({ canvasJson, width, height, capResolution = true }: { 
   const scale = renderWidth / originalWidth;
 
   useEffect(() => {
-    if (!containerRef.current) return;
-    const visibilityObserver = new IntersectionObserver(([entry]) => {
-      setIsVisible(entry.isIntersecting);
-    }, { rootMargin: "400px" });
-    visibilityObserver.observe(containerRef.current);
-    return () => visibilityObserver.disconnect();
-  }, []);
-
-  useEffect(() => {
-    if (!isVisible || typeof window === "undefined" || !containerRef.current) return;
+    if (typeof window === "undefined" || !containerRef.current) return;
 
     let app: any;
     let observer: IntersectionObserver;
@@ -316,10 +306,10 @@ const PixiPreviewCard = ({ canvasJson, width, height, capResolution = true }: { 
         if (app.view && app.view.parentNode) {
           app.view.parentNode.removeChild(app.view);
         }
-        app.destroy(true, { children: true });
+        app.destroy(true, { children: true, texture: true, baseTexture: true });
       }
     };
-  }, [canvasJson, width, height, isVisible, capResolution]);
+  }, [canvasJson, width, height, capResolution]);
 
   const aspect = width && height ? width / height : 16 / 9;
   return (

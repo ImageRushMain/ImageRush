@@ -189,6 +189,10 @@ export const useEditorStore = create<EditorStore>()(
     clearSelection: () => set({ selectedIds: [] }),
 
     saveHistory: () => {
+      if (historyDebounceTimer) {
+        clearTimeout(historyDebounceTimer);
+        historyDebounceTimer = null;
+      }
       const { elements, selectedIds, history, historyIndex } = get();
       const MAX_HISTORY = 50;
       const newHistory = history.slice(0, historyIndex + 1);

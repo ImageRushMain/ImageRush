@@ -28,6 +28,11 @@ export class WebCodecsEncoder {
     const headlessPixi = new HeadlessPixiExporter(this.width, this.height);
     const totalFrames = this.config.fps * this.config.durationSeconds;
 
+    if (totalFrames === 0) {
+      headlessPixi.destroy();
+      return new Blob([], { type: "video/mp4" });
+    }
+
     let encodedFrames = 0;
     let resolveExport: (blob: Blob) => void;
     let rejectExport: (reason: any) => void;
@@ -78,6 +83,10 @@ export class WebCodecsEncoder {
         const frame = new VideoFrame(canvasView, { timestamp: timestampUs });
         encoder.encode(frame, { keyFrame: frameIndex % 30 === 0 });
         frame.close();
+
+        while (encoder.encodeQueueSize >= 5) {
+          await new Promise((resolve) => setTimeout(resolve, 10));
+        }
 
         if (frameIndex % 10 === 0) {
           await new Promise((resolve) => setTimeout(resolve, 0));

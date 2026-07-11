@@ -37,6 +37,7 @@ export function LeftSidebar() {
   const [isUploadingBackground, setIsUploadingBackground] = useState(false);
 
   useEffect(() => {
+    let isMounted = true;
     async function loadTextPresets() {
       if (activeTool === "assets") {
         setLoadingTextPresets(true);
@@ -45,6 +46,7 @@ export function LeftSidebar() {
             .from("text_presets")
             .select("*");
 
+          if (!isMounted) return;
           if (error) throw error;
           if (data && data.length > 0) {
             setTextPresets(
@@ -107,6 +109,7 @@ export function LeftSidebar() {
 ]);
           }
         } catch (err) {
+          if (!isMounted) return;
           console.error("Failed to load text presets:", err);
           setTextPresets([
   {
@@ -151,11 +154,12 @@ export function LeftSidebar() {
   }
 ]);
         } finally {
-          setLoadingTextPresets(false);
+          if (isMounted) setLoadingTextPresets(false);
         }
       }
     }
     loadTextPresets();
+    return () => { isMounted = false; };
   }, [activeTool]);
 
   const [templates, setTemplates] = useState<any[]>([]);
@@ -163,6 +167,7 @@ export function LeftSidebar() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    let isMounted = true;
     async function loadTemplates() {
       if (activeTool === "templates") {
         setLoadingTemplates(true);
@@ -172,6 +177,7 @@ export function LeftSidebar() {
             .select("id, title, canvas_json, visibility_tier")
             .eq("is_public", true);
 
+          if (!isMounted) return;
           if (error) throw error;
           if (data) {
             setTemplates(
@@ -184,6 +190,7 @@ export function LeftSidebar() {
             );
           }
         } catch (err: any) {
+          if (!isMounted) return;
           console.error("Failed to load templates:", err);
           setTemplates([
             {
@@ -212,11 +219,12 @@ export function LeftSidebar() {
             }
           ]);
         } finally {
-          setLoadingTemplates(false);
+          if (isMounted) setLoadingTemplates(false);
         }
       }
     }
     loadTemplates();
+    return () => { isMounted = false; };
   }, [activeTool]);
 
   const handleToolSelect = (toolId: string) => {
